@@ -40,6 +40,7 @@ import {
 } from './calibrationView.js';
 import { OmnichannelLeftRail } from './OmnichannelLeftRail.jsx';
 import { IntakePanel } from './IntakePanel.jsx';
+import { selectedDetailTab } from './intakeView.js';
 import { ThemeToggle } from './ThemeToggle.jsx';
 import { useAuth } from './AuthContext.jsx';
 import { useSessionCacheStatus } from './sessionCacheStatus.js';
@@ -123,7 +124,7 @@ export default function CalibrationPage() {
   const [service, setService] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const trimmedQuery = query.trim();
-  const detailTab = tab === 'paint' ? 'commercial' : calibrationContract(selectedId);
+  const detailTab = selectedDetailTab(selectedId, tab);
   const summaryQuery = useQuery({
     queryKey: workshopKey(scope, 'calibration', 'summary'),
     enabled,
@@ -497,10 +498,6 @@ function repairPages(data) {
       truncated: ready.some((page) => page.data?.truncated),
     },
   };
-}
-
-function calibrationContract(id) {
-  return /^AF-\d{6}$/.test(id) ? 'visual' : 'repair';
 }
 
 function Detail({ state, pending, failed, tab }) {

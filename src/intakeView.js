@@ -18,6 +18,13 @@ export function intakeResultLabel(code) {
   return INTAKE_RESULT[code] ?? 'Requiere corrección';
 }
 
+export function selectedDetailTab(id, tab) {
+  if (/^CQ-\d{6}$/.test(id)) return 'commercial';
+  if (/^AF-\d{6}$/.test(id)) return 'visual';
+  if (/^RQ-\d{6}$/.test(id)) return 'repair';
+  return tab === 'paint' ? 'commercial' : 'repair';
+}
+
 export function colorSourceLabel(source) {
   if (source === 'human_declaration') return 'Declarado por AutoFix';
   if (source === 'visual_inference') return 'Propuesta IA';

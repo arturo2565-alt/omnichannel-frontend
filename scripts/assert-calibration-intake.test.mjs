@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { colorSourceLabel, intakeResultLabel } from '../src/intakeView.js';
+import { colorSourceLabel, intakeResultLabel, selectedDetailTab } from '../src/intakeView.js';
 
 const page = readFileSync(new URL('../src/CalibrationPage.jsx', import.meta.url), 'utf8');
 const panel = readFileSync(new URL('../src/IntakePanel.jsx', import.meta.url), 'utf8');
@@ -18,6 +18,15 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /Preparar expediente/);
   assert.match(panel, /Revisar y registrar/);
   assert.match(panel, /aria-live="polite"/);
+  assert.match(panel, /aria-busy=\{busy\}/);
+  assert.match(panel, /Vista previa de fotografías/);
+  assert.match(panel, /Resumen financiero/);
+  assert.match(panel, /Preparando expediente…/);
+  assert.match(panel, /Registrando expediente…/);
+  assert.match(panel, /No se pudo completar/);
+  assert.equal(selectedDetailTab('AF-000010', 'repairs'), 'visual');
+  assert.equal(selectedDetailTab('RQ-000010', 'paint'), 'repair');
+  assert.equal(selectedDetailTab('CQ-000010', 'repairs'), 'commercial');
   assert.match(panel, /Color exterior:/);
   assert.match(panel, /Color solicitado:/);
   assert.match(panel, /sm:grid-cols-/);
