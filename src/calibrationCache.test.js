@@ -310,6 +310,8 @@ test('el color declarado no se presenta como validado y el cambio conserva los d
   });
   assert.equal(unknown.mode, 'unknown');
   assert.equal(unknown.label, 'Color no determinado');
+  assert.equal(unknown.showProvenance, false);
+  assert.equal(unknown.provenance, null);
   const change = colorPresentation({
     contractVersion: 'color-v1',
     status: 'proposed',

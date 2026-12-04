@@ -1545,10 +1545,7 @@ export function VehicleIdentity({ record, subjectId, heading = false }) {
         <p className="mt-1 break-words text-xs text-gray-400">Color original {color.original}</p>
       ) : null}
       {color?.mode === 'unknown' ? (
-        <p className="mt-1 break-words text-xs text-gray-400">
-          Color no determinado
-          <span className="ml-2 text-[11px]">{color.provenance}</span>
-        </p>
+        <p className="mt-1 break-words text-xs text-gray-400">Color no determinado</p>
       ) : null}
       {subjectId ? <ColorCorrection subjectId={subjectId} /> : null}
     </div>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { colorSourceLabel, intakeResultLabel, selectedDetailTab } from '../src/intakeView.js';
+import { colorSourceLabel, intakeClearsForm, intakeKeepsDraft, intakePhotoUrls, intakeResultLabel, intakeStatusLines, selectedDetailTab } from '../src/intakeView.js';
 
 const page = readFileSync(new URL('../src/CalibrationPage.jsx', import.meta.url), 'utf8');
 const panel = readFileSync(new URL('../src/IntakePanel.jsx', import.meta.url), 'utf8');
@@ -50,4 +50,26 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.equal(intakeResultLabel('error_recuperable'), 'Error recuperable');
   assert.equal(colorSourceLabel('human_declaration'), 'Declarado por AutoFix');
   assert.equal(colorSourceLabel('visual_inference'), 'Propuesta IA');
+  assert.match(panel, /intakeClearsForm/);
+  assert.match(panel, /intakePhotoUrls/);
+  assert.match(panel, /registerLock/);
+  assert.match(panel, /Abrir \{receipt\.recordId\}/);
+  assert.match(panel, /ref=\{quoteRef\}/);
+  assert.match(panel, /break-words/);
+  assert.match(panel, /flex-wrap/);
+  const unknownColor = page.slice(page.indexOf("color?.mode === 'unknown'"), page.indexOf('subjectId ? <ColorCorrection'));
+  assert.match(unknownColor, /Color no determinado/);
+  assert.doesNotMatch(unknownColor, /color\.provenance/);
+  const saved = { disposition: 'registrado', recordId: 'AF-000099', photoArchive: 'archivado', severityApproval: 'validado', colorRecord: 'no_aplica' };
+  assert.equal(intakeClearsForm(saved), true);
+  assert.equal(intakeKeepsDraft(saved), false);
+  assert.deepEqual(intakeStatusLines(saved), ['Registrado', 'Fotografías archivadas', 'Severidad humana verificada']);
+  assert.equal(intakeClearsForm({ disposition: 'ya_existe', recordId: 'AF-000099' }), true);
+  assert.equal(intakeKeepsDraft({ disposition: 'error_recuperable', recordId: 'AF-000099', photoArchive: 'pendiente' }), true);
+  assert.equal(intakeClearsForm({ disposition: 'error_recuperable', recordId: 'AF-000099' }), false);
+  assert.equal(intakeKeepsDraft({ disposition: 'evidencia_pendiente', recordId: 'AF-000099' }), true);
+  assert.equal(intakeClearsForm({ disposition: 'enriquecimiento_pendiente', recordId: 'AF-000099', pendingNote: 'No hay permiso para confirmar la severidad.', severityApproval: 'propuesto', photoArchive: 'archivado', colorRecord: 'no_aplica' }), true);
+  assert.equal(intakeStatusLines({ disposition: 'enriquecimiento_pendiente', recordId: 'AF-000099', pendingNote: 'No hay permiso para confirmar la severidad.', severityApproval: 'propuesto', photoArchive: 'archivado', colorRecord: 'no_aplica' }).at(-1), 'No hay permiso para confirmar la severidad.');
+  assert.deepEqual(intakePhotoUrls([{ url: 'blob:uno' }, { url: 'blob:dos' }]), ['blob:uno', 'blob:dos']);
+  assert.equal(intakeClearsForm({ disposition: 'registrado' }), false);
 });

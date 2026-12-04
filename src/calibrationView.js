@@ -150,8 +150,8 @@ export function colorPresentation(annotation) {
       current: null,
       requested: null,
       original: null,
-      provenance: 'unknown',
-      showProvenance: true,
+      provenance: null,
+      showProvenance: false,
       state: 'Desconocido',
     };
   }

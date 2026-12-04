@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { prepareCalibrationIntake, registerCalibrationIntake } from './calibrationApi.js';
-import { INTAKE_CHANNEL, colorSourceLabel, intakeResultLabel } from './intakeView.js';
+import { INTAKE_CHANNEL, colorSourceLabel, intakeClearsForm, intakePhotoUrls, intakeResultLabel, intakeStatusLines } from './intakeView.js';
 import {
   describeIncoming,
   filesFromClipboardData,
@@ -33,7 +33,10 @@ export function IntakePanel({ onRecorded }) {
   const attachmentsRef = useRef(attachments);
   attachmentsRef.current = attachments;
   const [preview, setPreview] = useState(null);
+  const [receipt, setReceipt] = useState(null);
   const [dirty, setDirty] = useState(false);
+  const quoteRef = useRef(null);
+  const registerLock = useRef(false);
   const [lines, setLines] = useState([]);
   const [total, setTotal] = useState('');
   const [reviewed, setReviewed] = useState(null);
@@ -72,13 +75,25 @@ export function IntakePanel({ onRecorded }) {
       });
     },
     onSuccess: async (next) => {
-      setPreview(next);
       if (next.recordId) {
         await client.invalidateQueries({
           predicate: (query) => Array.isArray(query.queryKey) && query.queryKey.includes('calibration'),
         });
-        onRecorded?.(next.recordId);
       }
+      if (!intakeClearsForm(next)) {
+        setPreview(next);
+        return;
+      }
+      intakePhotoUrls(attachmentsRef.current.items).forEach((url) => URL.revokeObjectURL(url));
+      setAttachments({ items: [], notice: '' });
+      setText('');
+      setPreview(null);
+      setLines([]);
+      setTotal('');
+      setReviewed(null);
+      setDirty(false);
+      setReceipt(next);
+      queueMicrotask(() => quoteRef.current?.focus());
     },
   });
   useEffect(() => () => {
@@ -136,6 +151,11 @@ export function IntakePanel({ onRecorded }) {
   }
   const result = preview ? intakeResultLabel(preview.disposition) : '';
   const canRegister = preview?.disposition === 'listo_para_revisar' && !dirty && !register.isPending;
+  function submitRegister() {
+    if (registerLock.current || !canRegister) return;
+    registerLock.current = true;
+    register.mutate(undefined, { onSettled: () => { registerLock.current = false; } });
+  }
   const busy = prepare.isPending || register.isPending;
 
   return (
@@ -146,6 +166,7 @@ export function IntakePanel({ onRecorded }) {
         Cotización
         <textarea
           id="intake-text"
+          ref={quoteRef}
           value={text}
           onChange={(event) => { setText(event.target.value); setPreview(null); setReviewed(null); }}
           rows={8}
@@ -221,12 +242,24 @@ export function IntakePanel({ onRecorded }) {
           type="button"
           className="rounded-lg border border-sky-700 px-3 py-2 text-sm font-medium text-sky-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:opacity-50 dark:text-sky-200"
           disabled={!canRegister}
-          onClick={() => register.mutate()}
+          onClick={submitRegister}
         >
           {register.isPending ? 'Registrando expediente…' : 'Revisar y registrar'}
         </button>
       </div>
-      <p className="mt-3 min-h-5 text-sm" aria-live="polite">
+      {receipt?.recordId ? (
+        <div className="mt-3 break-words rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" role="status">
+          <p>{intakeStatusLines(receipt).join(' · ')}</p>
+          <button
+            type="button"
+            className="mt-2 text-sm font-medium text-sky-800 underline decoration-sky-700 underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:text-sky-200"
+            onClick={() => onRecorded?.(receipt.recordId)}
+          >
+            Abrir {receipt.recordId}
+          </button>
+        </div>
+      ) : null}
+      <p className="mt-3 min-h-5 break-words text-sm" aria-live="polite">
         {prepare.isPending ? 'Preparando expediente…' : register.isPending ? 'Registrando expediente…' : prepare.isError || register.isError ? 'No se pudo completar. Puedes volver a intentarlo.' : result}
         {preview?.recordId ? ` · ${preview.recordId}` : ''}
         {preview?.privacyWithheld > 0 ? ' · Evidencia pendiente' : ''}
