@@ -35,7 +35,10 @@ import {
   severityLevelLabel,
   severityHistoryRows,
   severityPresentation,
-  colorPresentation,
+  severityEditorOpen,
+  severityVerified,
+  colorDisplay,
+  vehicleIdentityLabel,
   sumDeclared,
 } from './calibrationView.js';
 import { OmnichannelLeftRail } from './OmnichannelLeftRail.jsx';
@@ -521,12 +524,13 @@ export function VisualDetail({ record }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <header className="min-w-0">
-        <VehicleIdentity record={record} subjectId={record.id} heading />
+        <VehicleIdentity record={record} heading />
         <p className="mt-1 text-sm text-gray-500">{record.id}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <MetaChip>{ARCHIVE[record.archiveStatus] ?? record.archiveStatus}</MetaChip>
           <Integrity value={record.integrity} />
         </div>
+        <ColorCorrection subjectId={record.id} />
       </header>
       <WorkBoard lines={record.lines} documentTotal={record.quotedTotalMxn} subjectId={record.id} />
       <ObservationBoard observations={record.observations} lines={record.lines} />
@@ -952,7 +956,7 @@ export function RepairDetail({ record }) {
       <header>
         <h2 className="break-all text-2xl font-semibold tracking-tight">{quoteId}</h2>
         <div className="mt-1 min-w-0 text-sm text-gray-600 dark:text-gray-300">
-          <VehicleIdentity record={active ?? record} subjectId={quoteId} />
+          <VehicleIdentity record={active ?? record} />
           <CatalogMark record={active ?? record} />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -960,6 +964,7 @@ export function RepairDetail({ record }) {
           <Integrity value={record.integrity} />
           <MetaChip>{active?.revision ? `Revisión ${active.revision}` : 'Sin revisión'}</MetaChip>
         </div>
+        {quoteId ? <ColorCorrection subjectId={quoteId} /> : null}
       </header>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <article className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 dark:border-gray-800 dark:bg-gray-950/50">
@@ -1022,7 +1027,7 @@ function RepairRevision({ revision, active, expanded, onToggle }) {
           <span className="block truncate text-sm font-semibold">{revision.id}</span>
           <span className="mt-0.5 block truncate text-xs text-gray-500">
             Revisión {revision.revision ?? '—'}
-            {vehicle(revision) ? ` · ${vehicle(revision)}${vehicleColorText(revision)}` : ''}
+            {vehicle(revision) ? ` · ${vehicle(revision)}` : ''}
             <CatalogMark record={revision} />
           </span>
           <span className="mt-1 block text-sm font-medium tabular-nums">
@@ -1051,13 +1056,19 @@ function SeverityNote({ subjectId, lineIds, annotation, compact = false, onZoneR
   const ids = [...new Set((lineIds ?? []).filter(Boolean))];
   const formKey = ids.join('-') || 'zona';
   const historyId = `severity-history-${subjectId}-${formKey}`;
-  const validated = annotation?.status === 'validated' && annotation?.provenance === 'authenticated_owner';
+  const verified = severityVerified(annotation);
   const [editing, setEditing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [level, setLevel] = useState('');
   const headline = severityPresentation(annotation);
   const history = severityHistoryRows(annotation?.history);
-  const showEditor = !compact && Boolean(subjectId) && ids.length > 0 && (!validated || editing);
+  const showEditor = severityEditorOpen({
+    annotation,
+    compact,
+    subjectId,
+    lineCount: ids.length,
+    editing,
+  });
   const showConfirm = severityChangeRequested(annotation, level);
   const save = useMutation({
     mutationFn: (next) => confirmZoneLines(
@@ -1082,7 +1093,7 @@ function SeverityNote({ subjectId, lineIds, annotation, compact = false, onZoneR
           <p className="mt-0.5 text-sm font-semibold text-gray-900 dark:text-gray-100">{headline.level}</p>
           {headline.state ? <p className="text-xs text-gray-500 dark:text-gray-400">{headline.state}</p> : null}
         </div>
-        {validated && !editing && !compact && subjectId ? (
+        {verified && !editing && !compact && subjectId ? (
           <button
             type="button"
             onClick={() => setEditing(true)}
@@ -1319,7 +1330,7 @@ function DeclarationReview({ subjectId, lines }) {
         {review.map((item) => (
           <li key={item.annotationId} className="flex min-w-0 flex-col gap-0.5 py-2 min-[390px]:flex-row min-[390px]:items-baseline min-[390px]:justify-between">
             <span className="min-w-0 break-words text-sm text-gray-700 dark:text-gray-200">{item.name}</span>
-            <span className="shrink-0 text-xs text-gray-500">{severityLevelLabel(item.level)} · {item.provenance}</span>
+            <span className="shrink-0 text-xs text-gray-500">{severityLevelLabel(item.level)} · Declarado por AutoFix</span>
           </li>
         ))}
       </ul>
@@ -1385,7 +1396,7 @@ export function CommercialDetail({ record }) {
       <header className="min-w-0">
         <h2 className="break-words text-2xl font-semibold tracking-tight">{quoteId}</h2>
         <div className="mt-1 min-w-0 text-sm text-gray-600 dark:text-gray-300">
-          <VehicleIdentity record={active ?? record} subjectId={quoteId} />
+          <VehicleIdentity record={active ?? record} />
           <CatalogMark record={active ?? record} />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -1393,6 +1404,7 @@ export function CommercialDetail({ record }) {
           <Integrity value={record.integrity} />
           <MetaChip>{active?.revision ? `Revisión ${active.revision}` : 'Sin revisión'}</MetaChip>
         </div>
+        {quoteId ? <ColorCorrection subjectId={quoteId} /> : null}
       </header>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <PriceCard label="Cotizado" value={active?.quotedMxn} validation={active?.quotedValidation} />
@@ -1423,7 +1435,7 @@ export function CommercialDetail({ record }) {
                       <p className="truncate text-sm font-semibold">{revision.id}</p>
                       <p className="mt-0.5 text-xs text-gray-500">
                         Revisión {revision.revision ?? '—'}
-                        {vehicle(revision) ? ` · ${vehicle(revision)}${vehicleColorText(revision)}` : ''}
+                        {vehicle(revision) ? ` · ${vehicle(revision)}` : ''}
                         <CatalogMark record={revision} />
                       </p>
                     </div>
@@ -1512,43 +1524,69 @@ function Integrity({ value }) {
 }
 
 function vehicle(record) {
-  return record?.presentation?.label || [record?.make, record?.model, record?.year].filter(Boolean).join(' ');
+  return vehicleIdentityLabel(record);
 }
 
-function vehicleColorText(record) {
-  const color = colorPresentation(record?.colorAnnotation);
-  if (color?.mode === 'single') return ` · ${color.label}`;
-  if (color?.mode === 'change') return ` · ${color.current} → ${color.requested}`;
-  return '';
-}
-
-export function VehicleIdentity({ record, subjectId, heading = false }) {
+export function VehicleIdentity({ record, heading = false }) {
   const name = vehicle(record);
-  const color = colorPresentation(record?.colorAnnotation);
-  const title = name ? `${name}${color?.mode === 'single' ? ` · ${color.label}` : ''}` : '';
   const Tag = heading ? 'h2' : 'p';
   return (
     <div className="min-w-0 break-words">
       <Tag className={heading ? 'break-words text-2xl font-semibold tracking-tight' : 'break-words'}>
-        {title || (heading ? (record?.id || 'Vehículo incompleto') : 'Vehículo incompleto')}
-        {color?.showProvenance && color.mode === 'single' ? (
-          <span className="ml-2 align-middle text-[11px] font-normal text-gray-400">{color.provenance}</span>
-        ) : null}
+        {name || (heading ? (record?.id || 'Vehículo incompleto') : 'Vehículo incompleto')}
       </Tag>
-      {color?.mode === 'change' ? (
-        <p className="mt-1 break-words text-sm text-gray-600 dark:text-gray-300">
-          {color.current ? `Color actual ${color.current} → ` : ''}Color solicitado {color.requested}
-          {color.showProvenance ? <span className="ml-2 text-[11px] text-gray-400">{color.provenance}</span> : null}
-        </p>
-      ) : null}
-      {color?.original ? (
-        <p className="mt-1 break-words text-xs text-gray-400">Color original {color.original}</p>
-      ) : null}
-      {color?.mode === 'unknown' ? (
-        <p className="mt-1 break-words text-xs text-gray-400">Color no determinado</p>
-      ) : null}
-      {subjectId ? <ColorCorrection subjectId={subjectId} /> : null}
+      <ColorBadge annotation={record?.colorAnnotation} />
     </div>
+  );
+}
+
+function ColorBadge({ annotation }) {
+  const color = colorDisplay(annotation);
+  if (!color) return null;
+  if (color.mode === 'unknown') {
+    return <p className="mt-1 break-words text-xs text-gray-400">Color no determinado</p>;
+  }
+  if (color.mode === 'change') {
+    const items = [color.current, color.requested, color.original].filter(Boolean);
+    if (items.length === 0) return null;
+    return (
+      <div className="mt-2 flex min-w-0 flex-wrap gap-2">
+        {items.map((item) => <ColorTag key={item.role} item={item} emphasis={item.role === 'Color solicitado'} />)}
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2 min-w-0">
+      <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+        <ColorDot hex={color.swatch} />
+        <span className="truncate">{color.text}</span>
+      </span>
+      {color.note ? <p className="mt-1 break-words text-[11px] leading-4 text-gray-400">{color.note}</p> : null}
+    </div>
+  );
+}
+
+function ColorTag({ item, emphasis = false }) {
+  return (
+    <div className={`min-w-0 max-w-full rounded-xl border px-2.5 py-1.5 ${emphasis ? 'border-sky-300 bg-sky-50 dark:border-sky-800 dark:bg-sky-950/40' : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900'}`}>
+      <p className="text-[10px] font-medium uppercase tracking-wide text-gray-400">{item.role}</p>
+      <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm font-medium text-gray-900 dark:text-gray-100">
+        <ColorDot hex={item.swatch} />
+        <span className="break-words">{item.label}</span>
+      </p>
+      {item.note ? <p className="mt-0.5 break-words text-[11px] leading-4 text-gray-400">{item.note}</p> : null}
+    </div>
+  );
+}
+
+function ColorDot({ hex }) {
+  if (!hex) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-black/15"
+      style={{ backgroundColor: hex }}
+    />
   );
 }
 

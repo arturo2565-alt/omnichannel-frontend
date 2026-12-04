@@ -25,7 +25,11 @@ import {
   severityHistoryRows,
   severityPresentation,
   colorPresentation,
+  colorDisplay,
   vehicleColorSuffix,
+  vehicleIdentityLabel,
+  severityVerified,
+  severityEditorOpen,
   sumDeclared,
   workLabel,
 } from './calibrationView.js';
@@ -253,6 +257,20 @@ test('la severidad validada se distingue de la propuesta y el historial no inven
   assert.equal(severityChangeRequested({ status: 'validated', provenance: 'authenticated_owner', level: 'medio' }, 'medio'), false);
   assert.equal(severityChangeRequested({ status: 'validated', provenance: 'authenticated_owner', level: 'medio' }, 'fuerte'), true);
   assert.equal(severityChangeRequested({ status: 'proposed', provenance: 'visual_inference', inferenceMethod: 'visual_assessment', level: 'fuerte' }, ''), false);
+  const origin = { status: 'validated', authorization: 'authorized_intake', provenance: 'human_declaration', level: 'medio' };
+  assert.equal(severityVerified(origin), true);
+  assert.equal(severityChangeRequested(origin, 'medio'), false);
+  assert.equal(severityChangeRequested(origin, 'fuerte'), true);
+  assert.equal(severityEditorOpen({ annotation: origin, compact: false, subjectId: 'AF-000029', lineCount: 1, editing: false }), false);
+  assert.equal(severityEditorOpen({ annotation: origin, compact: false, subjectId: 'AF-000029', lineCount: 1, editing: true }), true);
+  assert.equal(severityEditorOpen({
+    annotation: { status: 'proposed', provenance: 'visual_inference', inferenceMethod: 'visual_assessment', level: 'fuerte' },
+    compact: false,
+    subjectId: 'AF-000029',
+    lineCount: 1,
+    editing: false,
+  }), true);
+  assert.equal(severityVerified({ status: 'proposed', provenance: 'human_declaration', level: 'medio' }), false);
   assert.deepEqual(confirmTargets(['L03', 'L04'], ['L04']), ['L04']);
   assert.deepEqual(confirmTargets(['L01', 'L02'], ['L04']), ['L01', 'L02']);
   const rows = severityHistoryRows([
@@ -284,12 +302,49 @@ test('el color declarado no se presenta como validado y el cambio conserva los d
   assert.equal(declared.state, 'Declarado por AutoFix');
   assert.notEqual(declared.state, 'Propuesta IA');
   assert.notEqual(declared.state, 'Validado');
+  const declaredView = colorDisplay({
+    contractVersion: 'color-v1',
+    status: 'proposed',
+    exteriorColor: 'rojo',
+    exteriorProvenance: 'human_declaration',
+    requestedColor: null,
+    requestedProvenance: null,
+  });
+  assert.equal(declaredView.mode, 'single');
+  assert.equal(declaredView.text, 'Rojo');
+  assert.equal(declaredView.note, 'Color exterior · Declarado por AutoFix');
+  assert.equal(declaredView.swatch, '#dc2626');
+  assert.equal(JSON.stringify(declaredView).includes('human_declaration'), false);
+  assert.equal(vehicleIdentityLabel({
+    make: 'MG',
+    model: 'GT',
+    year: 2024,
+    variant: null,
+  }), 'MG GT');
+  assert.equal(vehicleIdentityLabel({
+    make: 'Volkswagen',
+    model: 'Passat',
+    year: 2007,
+    variant: 'B6 2.0T',
+  }), 'Volkswagen Passat B6 2.0T');
+  assert.equal(vehicleIdentityLabel({
+    make: null,
+    model: 'Aveo',
+    year: 2019,
+    presentation: { make: 'Chevrolet', provenance: 'catalog_inferred', label: 'Chevrolet Aveo 2019' },
+  }), 'Chevrolet Aveo');
+  assert.equal(vehicleIdentityLabel({
+    make: null,
+    model: 'Sedán',
+    year: 2019,
+    presentation: { make: null, provenance: 'unknown', label: 'Sedán 2019' },
+  }), 'Sedán');
   assert.equal(vehicleColorSuffix({
     contractVersion: 'color-v1',
     status: 'proposed',
     exteriorColor: 'rojo',
     exteriorProvenance: 'human_declaration',
-  }), ' · Rojo');
+  }), '');
   const inferred = colorPresentation({
     contractVersion: 'color-v1',
     status: 'proposed',
@@ -301,6 +356,16 @@ test('el color declarado no se presenta como validado y el cambio conserva los d
   assert.equal(inferred.state, 'Propuesta IA');
   assert.notEqual(inferred.state, 'Declarado por AutoFix');
   assert.notEqual(inferred.provenance, 'authenticated_owner');
+  const inferredView = colorDisplay({
+    contractVersion: 'color-v1',
+    status: 'proposed',
+    exteriorColor: 'blanco',
+    exteriorProvenance: 'visual_inference',
+    requestedColor: null,
+  });
+  assert.equal(inferredView.note, 'Propuesta IA');
+  assert.equal(inferredView.swatch, '#f4f4f5');
+  assert.equal(JSON.stringify(inferredView).includes('visual_inference'), false);
   const unknown = colorPresentation({
     contractVersion: 'color-v1',
     status: 'unknown',
@@ -312,6 +377,18 @@ test('el color declarado no se presenta como validado y el cambio conserva los d
   assert.equal(unknown.label, 'Color no determinado');
   assert.equal(unknown.showProvenance, false);
   assert.equal(unknown.provenance, null);
+  const unknownView = colorDisplay({
+    contractVersion: 'color-v1',
+    status: 'unknown',
+    exteriorColor: null,
+    exteriorProvenance: 'unknown',
+    requestedColor: null,
+  });
+  assert.equal(unknownView.mode, 'unknown');
+  assert.equal(unknownView.text, 'Color no determinado');
+  assert.equal(unknownView.swatch, null);
+  assert.equal(unknownView.note, null);
+  assert.equal(unknownView.text.includes('unknown'), false);
   const change = colorPresentation({
     contractVersion: 'color-v1',
     status: 'proposed',
@@ -324,6 +401,22 @@ test('el color declarado no se presenta como validado y el cambio conserva los d
   assert.equal(change.current, 'Blanco');
   assert.equal(change.requested, 'Negro');
   assert.equal(change.state, 'Declarado por AutoFix');
+  const changeView = colorDisplay({
+    contractVersion: 'color-v1',
+    status: 'proposed',
+    exteriorColor: 'blanco',
+    exteriorProvenance: 'human_declaration',
+    requestedColor: 'negro',
+    requestedProvenance: 'visual_inference',
+  });
+  assert.equal(changeView.current.role, 'Color actual');
+  assert.equal(changeView.current.label, 'Blanco');
+  assert.equal(changeView.current.note, 'Declarado por AutoFix');
+  assert.equal(changeView.requested.role, 'Color solicitado');
+  assert.equal(changeView.requested.label, 'Negro');
+  assert.equal(changeView.requested.note, 'Propuesta IA');
+  assert.equal(JSON.stringify(changeView).includes('human_declaration'), false);
+  assert.equal(JSON.stringify(changeView).includes('visual_inference'), false);
   const bath = colorPresentation({
     contractVersion: 'color-v1',
     status: 'proposed',

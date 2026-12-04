@@ -206,9 +206,122 @@ function colorState(annotation, provenance) {
   return null;
 }
 
-export function vehicleColorSuffix(annotation) {
+export function vehicleColorSuffix() {
+  return '';
+}
+
+const COLOR_SWATCHES = {
+  blanco: '#f4f4f5',
+  negro: '#18181b',
+  rojo: '#dc2626',
+  azul: '#2563eb',
+  gris: '#6b7280',
+  plata: '#cbd5e1',
+  plateado: '#cbd5e1',
+  verde: '#16a34a',
+  amarillo: '#eab308',
+  naranja: '#ea580c',
+  cafe: '#92400e',
+  beige: '#d6c6a8',
+  dorado: '#ca8a04',
+  vino: '#7f1d1d',
+  guinda: '#9f1239',
+  grafito: '#374151',
+  marfil: '#f5f0e6',
+  cobre: '#b87333',
+  bronce: '#a97142',
+  tinto: '#6b2138',
+  arena: '#d4b483',
+  crema: '#f3e5c0',
+  hueso: '#e7e1d1',
+};
+
+export function colorSwatch(label) {
+  const key = String(label ?? '').trim().toLocaleLowerCase('es-MX');
+  return COLOR_SWATCHES[key] ?? null;
+}
+
+function readableProvenance(provenance) {
+  if (provenance === 'visual_inference') return 'Propuesta IA';
+  if (provenance === 'human_declaration') return 'Declarado por AutoFix';
+  if (provenance === 'authenticated_owner') return 'Validado';
+  return null;
+}
+
+function colorChip(role, label, note) {
+  return {
+    role,
+    label,
+    swatch: colorSwatch(label),
+    note,
+  };
+}
+
+export function colorDisplay(annotation) {
   const view = colorPresentation(annotation);
-  return view?.mode === 'single' ? ` · ${view.label}` : '';
+  if (!view) return null;
+  if (view.mode === 'unknown') {
+    return { mode: 'unknown', text: 'Color no determinado', swatch: null, note: null };
+  }
+  if (view.mode === 'change') {
+    return {
+      mode: 'change',
+      current: view.current ? colorChip('Color actual', view.current, readableProvenance(annotation?.exteriorProvenance)) : null,
+      requested: view.requested ? colorChip('Color solicitado', view.requested, readableProvenance(annotation?.requestedProvenance)) : null,
+      original: view.original ? colorChip('Color original', view.original, null) : null,
+    };
+  }
+  if (view.mode === 'original') {
+    return {
+      mode: 'original',
+      text: view.original,
+      swatch: colorSwatch(view.original),
+      note: 'Color original · Declarado por AutoFix',
+    };
+  }
+  const note = view.provenance === 'visual_inference'
+    ? 'Propuesta IA'
+    : view.provenance === 'authenticated_owner'
+      ? 'Color exterior · Validado'
+      : view.provenance === 'human_declaration'
+        ? 'Color exterior · Declarado por AutoFix'
+        : null;
+  if (!view.label || !note) {
+    return { mode: 'unknown', text: 'Color no determinado', swatch: null, note: null };
+  }
+  return {
+    mode: 'single',
+    text: view.label,
+    swatch: colorSwatch(view.label),
+    note,
+  };
+}
+
+export function vehicleIdentityLabel(record) {
+  if (!record || typeof record !== 'object') return '';
+  const make = identityText(record.presentation?.make) || identityText(record.make);
+  const model = identityText(record.model);
+  const variant = identityText(record.variant);
+  const parts = [make, model, variant].filter(Boolean);
+  if (parts.length > 0) return parts.join(' ');
+  return identityText(record.presentation?.label).replace(/\s+(?:19|20)\d{2}$/u, '').trim();
+}
+
+function identityText(value) {
+  if (typeof value !== 'string') return '';
+  return value.trim();
+}
+
+export function severityVerified(annotation) {
+  if (!annotation || annotation.status !== 'validated') return false;
+  if (annotation.provenance === 'authenticated_owner') return true;
+  return annotation.authorization === 'authorized_intake' && annotation.provenance === 'human_declaration';
+}
+
+export function severityEditorOpen({ annotation, compact = false, subjectId = '', lineCount = 0, editing = false } = {}) {
+  if (compact || !subjectId || lineCount < 1) return false;
+  if (!severityVerified(annotation)) return true;
+  return Boolean(editing);
 }
 
 function colorLabel(value) {
@@ -251,9 +364,7 @@ export function retryDeclarations(review = [], conflicts = []) {
 
 export function severityChangeRequested(annotation, level) {
   if (!level) return false;
-  if (annotation?.status === 'validated' && annotation.provenance === 'authenticated_owner' && annotation.level === level) {
-    return false;
-  }
+  if (severityVerified(annotation) && annotation.level === level) return false;
   return true;
 }
 

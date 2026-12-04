@@ -58,7 +58,7 @@ test('la calibración queda protegida y fuera de la barra inferior', () => {
   assert.match(page, /Corregir color/);
   assert.match(page, /Nuevo expediente/);
   assert.match(page, /Color no determinado/);
-  assert.match(page, /colorPresentation/);
+  assert.match(page, /colorDisplay/);
   assert.match(api, /\/api\/calibration\/color/);
   assert.match(api, /colorReviewed: true/);
   assert.match(page, /Reintentar declaraciones pendientes/);
@@ -97,7 +97,15 @@ test('la calibración queda protegida y fuera de la barra inferior', () => {
   assert.match(page, /grid-cols-1 gap-3 min-\[390px\]:grid-cols-2 lg:grid-cols-4/);
   assert.doesNotMatch(page, /lg:grid-cols-6/);
   assert.match(page, /Historial de revisiones/);
-  assert.match(page, /presentation\?\.label/);
+  assert.match(page, /vehicleIdentityLabel/);
+  assert.match(page, /colorDisplay/);
+  assert.match(view, /Color actual/);
+  assert.match(page, /Color solicitado/);
+  assert.match(page, /severityVerified/);
+  assert.match(page, /severityEditorOpen/);
+  assert.doesNotMatch(page, /\{color\.provenance\}/);
+  assert.match(view, /Color exterior · Declarado por AutoFix/);
+  assert.match(view, /vehicleIdentityLabel/);
   assert.match(page, /provenance !== 'catalog_inferred'/);
   assert.match(page, /Catálogo/);
   assert.match(page, /Severidad/);

@@ -61,9 +61,11 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /ref=\{quoteRef\}/);
   assert.match(panel, /break-words/);
   assert.match(panel, /flex-wrap/);
-  const unknownColor = page.slice(page.indexOf("color?.mode === 'unknown'"), page.indexOf('subjectId ? <ColorCorrection'));
+  const unknownColor = page.slice(page.indexOf('function ColorBadge'), page.indexOf('function ColorTag'));
   assert.match(unknownColor, /Color no determinado/);
   assert.doesNotMatch(unknownColor, /color\.provenance/);
+  assert.doesNotMatch(unknownColor, /human_declaration/);
+  assert.doesNotMatch(unknownColor, /visual_inference/);
   const saved = { disposition: 'registrado', recordId: 'AF-000099', photoArchive: 'archivado', severityApproval: 'validado', colorRecord: 'no_aplica' };
   assert.equal(intakeClearsForm(saved), true);
   assert.equal(intakeKeepsDraft(saved), false);
