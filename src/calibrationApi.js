@@ -171,3 +171,21 @@ export async function loadCalibrationEvidencePhoto(kind, quoteId, evidenceId) {
   if (!type.startsWith('image/')) return null;
   return URL.createObjectURL(await res.blob());
 }
+
+export async function prepareCalibrationIntake(body) {
+  const res = await apiFetchOrigin('/api/calibration/intake/prepare', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw httpError(res.status);
+  return res.json();
+}
+
+export async function registerCalibrationIntake(body) {
+  const res = await apiFetchOrigin('/api/calibration/intake/register', {
+    method: 'POST',
+    body: JSON.stringify({ ...body, intakeReviewed: true }),
+  });
+  if (!res.ok) throw httpError(res.status);
+  return res.json();
+}

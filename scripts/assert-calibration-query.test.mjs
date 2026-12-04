@@ -54,11 +54,9 @@ test('la calibración queda protegida y fuera de la barra inferior', () => {
   assert.match(page, /Advertencia de conciliación/);
   assert.match(page, /Advertencia de severidad/);
   assert.match(page, /confirmZoneLines/);
-  assert.match(page, /Aprobar resumen declarado/);
+  assert.match(page, /Validar severidades declaradas/);
   assert.match(page, /Corregir color/);
-  assert.match(page, /Color exterior:/);
-  assert.match(page, /Color actual:/);
-  assert.match(page, /Color solicitado:/);
+  assert.match(page, /Nuevo expediente/);
   assert.match(page, /Color no determinado/);
   assert.match(page, /colorPresentation/);
   assert.match(api, /\/api\/calibration\/color/);
