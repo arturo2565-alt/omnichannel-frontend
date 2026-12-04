@@ -268,12 +268,22 @@ export function IntakePanel({ onRecorded }) {
         <div className="mt-3 min-w-0 border-t border-gray-100 pt-3 dark:border-gray-800">
           <p className="text-sm font-medium">{INTAKE_CHANNEL[preview.channel] ?? 'Expediente'}</p>
           <p className="mt-1 break-words text-sm text-gray-600 dark:text-gray-300">
-            {[preview.vehicle?.make, preview.vehicle?.model, preview.vehicle?.year, preview.vehicle?.variant].filter(Boolean).join(' ') || 'Vehículo incompleto'}
+            {[preview.vehicle?.make, preview.vehicle?.model, preview.vehicle?.variant, preview.vehicle?.year].filter(Boolean).join(' ') || 'Vehículo incompleto'}
           </p>
           {preview.colors?.exterior ? (
             <p className="mt-1 text-sm">Color exterior: {preview.colors.exterior} · {colorSourceLabel(preview.colors.exteriorSource)}</p>
           ) : null}
           {preview.colors?.requested ? <p className="mt-1 text-sm">Color solicitado: {preview.colors.requested}</p> : null}
+          {preview.notes?.length ? (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-900 dark:text-amber-100">
+              {preview.notes.map((note) => <li key={note}>{note}</li>)}
+            </ul>
+          ) : null}
+          {preview.conditions?.length ? (
+            <ul className="mt-2 space-y-1 text-sm text-gray-600 dark:text-gray-300">
+              {preview.conditions.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          ) : null}
           <h3 className="mt-3 text-sm font-medium">Resumen financiero</h3>
           <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
             {lines.map((line, index) => (

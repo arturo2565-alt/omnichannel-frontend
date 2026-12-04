@@ -29,6 +29,8 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /aria-busy=\{busy\}/);
   assert.match(panel, /Vista previa de fotografías/);
   assert.match(panel, /Resumen financiero/);
+  assert.match(panel, /preview\.notes/);
+  assert.match(panel, /preview\.conditions/);
   assert.match(panel, /Preparando expediente…/);
   assert.match(panel, /Registrando expediente…/);
   assert.match(panel, /No se pudo completar/);
