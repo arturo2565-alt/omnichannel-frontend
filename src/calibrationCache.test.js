@@ -318,27 +318,40 @@ test('el color declarado no se presenta como validado y el cambio conserva los d
   assert.equal(vehicleIdentityLabel({
     make: 'MG',
     model: 'GT',
-    year: 2024,
+    year: null,
     variant: null,
+    colorAnnotation: { exteriorColor: 'rojo', exteriorProvenance: 'human_declaration' },
   }), 'MG GT');
+  assert.equal(vehicleIdentityLabel({
+    make: 'Mazda',
+    model: '3',
+    year: 2015,
+    variant: null,
+  }), 'Mazda 3 2015');
+  assert.equal(vehicleIdentityLabel({
+    make: 'Volkswagen',
+    model: 'Passat',
+    year: 2007,
+    variant: 'B6',
+  }), 'Volkswagen Passat B6 2007');
   assert.equal(vehicleIdentityLabel({
     make: 'Volkswagen',
     model: 'Passat',
     year: 2007,
     variant: 'B6 2.0T',
-  }), 'Volkswagen Passat B6 2.0T');
+  }), 'Volkswagen Passat B6 2.0T 2007');
   assert.equal(vehicleIdentityLabel({
     make: null,
     model: 'Aveo',
     year: 2019,
     presentation: { make: 'Chevrolet', provenance: 'catalog_inferred', label: 'Chevrolet Aveo 2019' },
-  }), 'Chevrolet Aveo');
+  }), 'Chevrolet Aveo 2019');
   assert.equal(vehicleIdentityLabel({
     make: null,
     model: 'Sedán',
     year: 2019,
     presentation: { make: null, provenance: 'unknown', label: 'Sedán 2019' },
-  }), 'Sedán');
+  }), 'Sedán 2019');
   assert.equal(vehicleColorSuffix({
     contractVersion: 'color-v1',
     status: 'proposed',

@@ -302,14 +302,21 @@ export function vehicleIdentityLabel(record) {
   const make = identityText(record.presentation?.make) || identityText(record.make);
   const model = identityText(record.model);
   const variant = identityText(record.variant);
-  const parts = [make, model, variant].filter(Boolean);
+  const year = identityYear(record.year);
+  const parts = [make, model, variant, year].filter(Boolean);
   if (parts.length > 0) return parts.join(' ');
-  return identityText(record.presentation?.label).replace(/\s+(?:19|20)\d{2}$/u, '').trim();
+  return identityText(record.presentation?.label);
 }
 
 function identityText(value) {
   if (typeof value !== 'string') return '';
   return value.trim();
+}
+
+function identityYear(value) {
+  const text = typeof value === 'number' ? String(value) : identityText(value);
+  if (!/^(?:19|20)\d{2}$/.test(text)) return '';
+  return text;
 }
 
 export function severityVerified(annotation) {
