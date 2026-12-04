@@ -1,7 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { prepareCalibrationIntake, registerCalibrationIntake } from './calibrationApi.js';
 import { INTAKE_CHANNEL, colorSourceLabel, intakeResultLabel } from './intakeView.js';
+import {
+  describeIncoming,
+  filesFromClipboardData,
+  pasteDecision,
+  photoCountLabel,
+  planPhotoAdditions,
+  removePhoto,
+} from './intakePhotos.js';
 
 const fieldClass = 'mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-sky-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
 
@@ -20,8 +28,10 @@ function readPhoto(file) {
 export function IntakePanel({ onRecorded }) {
   const client = useQueryClient();
   const [text, setText] = useState('');
-  const [files, setFiles] = useState([]);
-  const [photoUrls, setPhotoUrls] = useState([]);
+  const [attachments, setAttachments] = useState({ items: [], notice: '' });
+  const [dragOver, setDragOver] = useState(false);
+  const attachmentsRef = useRef(attachments);
+  attachmentsRef.current = attachments;
   const [preview, setPreview] = useState(null);
   const [dirty, setDirty] = useState(false);
   const [lines, setLines] = useState([]);
@@ -29,7 +39,7 @@ export function IntakePanel({ onRecorded }) {
   const [reviewed, setReviewed] = useState(null);
   const prepare = useMutation({
     mutationFn: async () => {
-      const photos = await Promise.all(files.map(readPhoto));
+      const photos = await Promise.all(attachments.items.map((item) => readPhoto(item.file)));
       const corrections = dirty && preview ? {
         lines: lines.map((line) => ({
           part: line.part,
@@ -52,7 +62,7 @@ export function IntakePanel({ onRecorded }) {
   });
   const register = useMutation({
     mutationFn: async () => {
-      const photos = await Promise.all(files.map(readPhoto));
+      const photos = await Promise.all(attachmentsRef.current.items.map((item) => readPhoto(item.file)));
       return registerCalibrationIntake({
         text,
         photos,
@@ -71,17 +81,65 @@ export function IntakePanel({ onRecorded }) {
       }
     },
   });
-  useEffect(() => {
-    const urls = files.map((file) => URL.createObjectURL(file));
-    setPhotoUrls(urls);
-    return () => urls.forEach((url) => URL.revokeObjectURL(url));
-  }, [files]);
+  useEffect(() => () => {
+    attachmentsRef.current.items.forEach((item) => URL.revokeObjectURL(item.url));
+  }, []);
+  async function addIncoming(list, origin) {
+    const described = [];
+    for (const file of list) described.push(await describeIncoming(file));
+    let accepted = 0;
+    setAttachments((current) => {
+      const plan = planPhotoAdditions(current.items, described);
+      accepted = plan.accepted.length;
+      const added = plan.accepted.map((candidate) => ({
+        id: crypto.randomUUID(),
+        file: candidate.file,
+        origin,
+        digest: candidate.digest,
+        size: candidate.size,
+        url: URL.createObjectURL(candidate.file),
+      }));
+      return {
+        items: [...current.items, ...added],
+        notice: plan.notices.join(' '),
+      };
+    });
+    if (accepted > 0) {
+      setPreview(null);
+      setReviewed(null);
+    }
+  }
+  function onPaste(event) {
+    const images = filesFromClipboardData(event.clipboardData);
+    const decision = pasteDecision({
+      inTextField: Boolean(event.target.closest?.('textarea, input:not([type="file"])')),
+      hasText: Boolean(event.clipboardData?.getData('text/plain')),
+      images,
+    });
+    if (!decision.takeImages) return;
+    event.preventDefault();
+    addIncoming(images, 'clipboard');
+  }
+  function onDrop(event) {
+    event.preventDefault();
+    setDragOver(false);
+    addIncoming([...event.dataTransfer.files], 'file');
+  }
+  function removeItem(id) {
+    setAttachments((current) => {
+      const next = removePhoto(current.items, id);
+      if (next.removed?.url) URL.revokeObjectURL(next.removed.url);
+      return { items: next.items, notice: '' };
+    });
+    setPreview(null);
+    setReviewed(null);
+  }
   const result = preview ? intakeResultLabel(preview.disposition) : '';
   const canRegister = preview?.disposition === 'listo_para_revisar' && !dirty && !register.isPending;
   const busy = prepare.isPending || register.isPending;
 
   return (
-    <section className="mt-4 min-w-0 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-labelledby="nuevo-expediente" aria-busy={busy}>
+    <section className="mt-4 min-w-0 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-labelledby="nuevo-expediente" aria-busy={busy} onPaste={onPaste}>
       <h2 id="nuevo-expediente" className="text-base font-semibold">Nuevo expediente</h2>
       <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Pega la cotización de WhatsApp y adjunta las fotografías. No hace falta armar un archivo.</p>
       <label className="mt-3 block text-xs font-medium text-gray-500" htmlFor="intake-text">
@@ -95,30 +153,61 @@ export function IntakePanel({ onRecorded }) {
           placeholder="Pega aquí el texto de la cotización"
         />
       </label>
-      <label className="mt-3 block text-xs font-medium text-gray-500" htmlFor="intake-photos">
-        Fotografías
-        <input
-          id="intake-photos"
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          multiple
-          className="mt-1 block w-full text-sm"
-          onChange={(event) => {
-            setFiles([...event.target.files].slice(0, 30));
-            setPreview(null);
-            setReviewed(null);
-          }}
-        />
-      </label>
-      {photoUrls.length > 0 ? (
-        <ul className="mt-3 flex gap-2 overflow-x-auto" aria-label="Vista previa de fotografías">
-          {photoUrls.map((url, index) => (
-            <li key={url} className="shrink-0">
-              <img src={url} alt={`Fotografía ${index + 1}`} className="h-16 w-16 rounded-lg object-cover" />
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <div
+        className={`mt-3 rounded-2xl border border-dashed p-3 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${dragOver ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/30' : 'border-gray-300 dark:border-gray-700'}`}
+        tabIndex={0}
+        aria-label="Zona para pegar fotografías"
+        onDragOver={(event) => {
+          if (![...event.dataTransfer.types].includes('Files')) return;
+          event.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget)) return;
+          setDragOver(false);
+        }}
+        onDrop={onDrop}
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-xs font-medium text-gray-500" id="intake-photos-label">Fotografías</p>
+          <p className="text-xs text-gray-500">{photoCountLabel(attachments.items.length)}</p>
+        </div>
+        <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Pega imágenes con ⌘ + V, arrástralas aquí o selecciona archivos.</p>
+        <label className="mt-2 inline-flex cursor-pointer rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-800 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-sky-500 dark:border-gray-600 dark:text-gray-100" htmlFor="intake-photos">
+          Seleccionar archivos
+          <input
+            id="intake-photos"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            multiple
+            className="sr-only"
+            onChange={(event) => {
+              const picked = [...event.target.files];
+              event.target.value = '';
+              addIncoming(picked, 'file');
+            }}
+          />
+        </label>
+        <p className="mt-2 min-h-5 text-sm" role="status">{attachments.notice}</p>
+        {attachments.items.length > 0 ? (
+          <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label="Vista previa de fotografías">
+            {attachments.items.map((item, index) => (
+              <li key={item.id} className="min-w-0">
+                <img src={item.url} alt={`Fotografía ${index + 1}`} className="h-20 w-full rounded-lg object-cover" />
+                <p className="mt-1 truncate text-[11px] text-gray-500">{item.origin === 'clipboard' ? 'Portapapeles' : 'Archivo'}</p>
+                <button
+                  type="button"
+                  className="mt-1 text-xs font-medium text-sky-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:text-sky-200"
+                  aria-label={`Quitar fotografía ${index + 1}`}
+                  onClick={() => removeItem(item.id)}
+                >
+                  Quitar
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"

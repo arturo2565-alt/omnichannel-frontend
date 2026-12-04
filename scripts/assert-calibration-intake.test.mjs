@@ -15,6 +15,14 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.equal(page.slice(tablistStart, tablistEnd).includes('Nuevo expediente'), false);
   assert.match(panel, /htmlFor="intake-text"/);
   assert.match(panel, /htmlFor="intake-photos"/);
+  assert.match(panel, /onPaste=\{onPaste\}/);
+  assert.doesNotMatch(panel, /document\.addEventListener\(['"]paste['"]/);
+  assert.match(panel, /Pega imágenes con ⌘ \+ V, arrástralas aquí o selecciona archivos/);
+  assert.match(panel, /Portapapeles/);
+  assert.match(panel, /grid-cols-3/);
+  assert.match(panel, /sm:grid-cols-6/);
+  assert.match(panel, /revokeObjectURL/);
+  assert.match(page, /intakeOpen \? <IntakePanel/);
   assert.match(panel, /Preparar expediente/);
   assert.match(panel, /Revisar y registrar/);
   assert.match(panel, /aria-live="polite"/);
