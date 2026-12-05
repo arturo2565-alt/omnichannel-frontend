@@ -31,6 +31,7 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /Resumen financiero/);
   assert.match(panel, /line\.scope/);
   assert.match(panel, /Desconocido/);
+  assert.match(panel, /Normalización pendiente/);
   assert.match(panel, /preview\.notes/);
   assert.match(panel, /preview\.conditions/);
   assert.match(panel, /Preparando expediente…/);

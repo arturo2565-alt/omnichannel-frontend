@@ -290,6 +290,7 @@ export function IntakePanel({ onRecorded }) {
               <li key={`${line.part}-${index}`} className="grid gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_7rem]">
                 <span className="break-words text-sm">
                   {line.part}
+                  {line.partNormalization === 'pending' ? ' · Normalización pendiente' : ''}
                   {line.scope ? ` · ${line.scope}` : ''}
                   {line.treatment ? ` · ${line.treatment}` : ''}
                   {line.severity ? ` · ${line.severity}` : ' · Desconocido'}
