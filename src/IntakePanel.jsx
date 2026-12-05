@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { prepareCalibrationIntake, registerCalibrationIntake } from './calibrationApi.js';
 import { INTAKE_CHANNEL, colorSourceLabel, intakeClearsForm, intakePhotoUrls, intakeResultLabel, intakeStatusLines } from './intakeView.js';
+import { paintBodyworkLabel, paintScopeLabel } from './calibrationView.js';
 import {
   describeIncoming,
   filesFromClipboardData,
@@ -274,6 +275,12 @@ export function IntakePanel({ onRecorded }) {
             <p className="mt-1 text-sm">Color exterior: {preview.colors.exterior} · {colorSourceLabel(preview.colors.exteriorSource)}</p>
           ) : null}
           {preview.colors?.requested ? <p className="mt-1 text-sm">Color solicitado: {preview.colors.requested}</p> : null}
+          {preview.channel === 'cq' ? (
+            <p className="mt-1 text-sm">
+              {paintScopeLabel(preview.paintScope)}
+              {paintBodyworkLabel(preview.paintScope) ? ` · ${paintBodyworkLabel(preview.paintScope)}` : ''}
+            </p>
+          ) : null}
           {preview.notes?.length ? (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-900 dark:text-amber-100">
               {preview.notes.map((note) => <li key={note}>{note}</li>)}

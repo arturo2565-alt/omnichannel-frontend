@@ -672,3 +672,17 @@ export function groupObservations(observations = [], lines = []) {
 export function correspondencePending(observations = [], lines = []) {
   return groupObservations(observations, lines).review.some((item) => item.correspondence);
 }
+
+export function paintScopeLabel(scope) {
+  if (scope?.category === 'exterior_repaint') return 'Repintado exterior';
+  if (scope?.category === 'exterior_with_interiors') return 'Repintado exterior con interiores';
+  if (scope?.category === 'color_change_full') return 'Cambio de color — exterior e interiores';
+  if (scope?.mode === 'color_change' && scope?.coverage === 'exterior') return 'Cambio de color — solo exterior';
+  return 'Alcance por determinar';
+}
+
+export function paintBodyworkLabel(scope) {
+  if (scope?.bodywork === 'included') return 'Hojalatería incluida';
+  if (scope?.bodywork === 'not_included') return 'Sin hojalatería';
+  return null;
+}

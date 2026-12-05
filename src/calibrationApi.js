@@ -172,6 +172,15 @@ export async function loadCalibrationEvidencePhoto(kind, quoteId, evidenceId) {
   return URL.createObjectURL(await res.blob());
 }
 
+export async function correctPaintScope(body) {
+  const res = await apiFetchOrigin('/api/calibration/paint-scope', {
+    method: 'POST',
+    body: JSON.stringify({ ...body, scopeReviewed: true }),
+  });
+  if (!res.ok) throw httpError(res.status);
+  return res.json();
+}
+
 export async function prepareCalibrationIntake(body) {
   const res = await apiFetchOrigin('/api/calibration/intake/prepare', {
     method: 'POST',

@@ -5,6 +5,7 @@ export function calibrationListPath(kind, filters = {}) {
   if (filters.cursor) params.set('cursor', filters.cursor);
   if (kind === 'cases' && filters.archive) params.set('archive', filters.archive);
   if (kind === 'opportunities' && filters.service) params.set('service', filters.service);
+  if (kind === 'opportunities' && filters.paintCategory) params.set('paintCategory', filters.paintCategory);
   if (kind === 'repair-work' && filters.evidence) params.set('evidence', filters.evidence);
   const suffix = params.toString();
   const base = kind === 'cases'

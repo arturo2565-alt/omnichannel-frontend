@@ -9,6 +9,7 @@ import {
   confirmCalibrationSeverity,
   confirmDeclaredSeverities,
   confirmVehicleColor,
+  correctPaintScope,
   confirmEvidenceArchive,
   fetchCalibrationDocument,
   holdEvidenceOrigin,
@@ -38,6 +39,8 @@ import {
   severityEditorOpen,
   severityVerified,
   colorDisplay,
+  paintBodyworkLabel,
+  paintScopeLabel,
   vehicleIdentityLabel,
   sumDeclared,
 } from './calibrationView.js';
@@ -64,6 +67,12 @@ const SERVICES = {
   bath_with_bodywork: 'Baño con hojalatería',
   color_change: 'Cambio de color',
 };
+const PAINT_CATEGORIES = [
+  ['', 'Todos'],
+  ['exterior_repaint', 'Repintado exterior'],
+  ['exterior_with_interiors', 'Repintado exterior con interiores'],
+  ['color_change_full', 'Cambio de color — exterior e interiores'],
+];
 const SEVERITY_SCALE = 'severity-v1';
 const SEVERITY_LEVELS = [
   ['leve', 'Leve'],
@@ -110,6 +119,12 @@ const money = new Intl.NumberFormat('es-MX', {
   maximumFractionDigits: 0,
 });
 
+function colorName(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return '';
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function price(value, validation) {
   if (validation === 'not_provided' || value == null) return 'No proporcionado';
   return money.format(value);
@@ -124,7 +139,7 @@ export default function CalibrationPage() {
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [evidence, setEvidence] = useState('');
-  const [service, setService] = useState('');
+  const [paintCategory, setPaintCategory] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const trimmedQuery = query.trim();
   const detailTab = selectedDetailTab(selectedId, tab);
@@ -145,11 +160,11 @@ export default function CalibrationPage() {
     getNextPageParam: (last) => (last?.status === 'ok' ? last.data?.nextCursor || undefined : undefined),
   });
   const paintList = useQuery({
-    queryKey: workshopKey(scope, 'calibration', 'opportunities', trimmedQuery, service),
+    queryKey: workshopKey(scope, 'calibration', 'opportunities', trimmedQuery, paintCategory),
     enabled: enabled && tab === 'paint',
     queryFn: () => fetchCalibrationDocument(calibrationListPath('opportunities', {
       q: trimmedQuery,
-      service,
+      paintCategory,
     })),
   });
   const detailQuery = useQuery({
@@ -245,7 +260,7 @@ export default function CalibrationPage() {
                 {tab === 'repairs' ? (
                   <Filter label="Evidencia" value={evidence} onChange={(value) => { setEvidence(value); clearSelection(); }} options={EVIDENCE_FILTERS} />
                 ) : (
-                  <Filter label="Servicio" value={service} onChange={(value) => { setService(value); clearSelection(); }} options={[['', 'Todos'], ...Object.entries(SERVICES)]} />
+                  <Filter label="Alcance" value={paintCategory} onChange={(value) => { setPaintCategory(value); clearSelection(); }} options={PAINT_CATEGORIES} />
                 )}
               </div>
               {intakeOpen ? <IntakePanel onRecorded={setSelectedId} /> : null}
@@ -464,10 +479,17 @@ function ListState({ state, pending, failed, tab, onSelect, selectedId, hasMore 
                     <CatalogMark record={item} />
                   </span>
                   <span className="mt-0.5 block truncate text-xs text-gray-500">
-                    {id}
+                    {tab === 'paint' ? paintScopeLabel(item.paintScope) : id}
+                    {tab === 'paint' && item.currentColor ? ` · Color exterior: ${colorName(item.currentColor)}` : ''}
                     {tab === 'repairs' ? ` · ${EVIDENCE[item.evidence] ?? 'Sin fotografías'}` : ''}
-                    {amount == null ? '' : ` · ${money.format(amount)}`}
+                    {tab === 'paint' || amount == null ? '' : ` · ${money.format(amount)}`}
                   </span>
+                  {tab === 'paint' ? (
+                    <span className="mt-0.5 block truncate text-xs text-gray-500">
+                      {id}
+                      {amount == null ? '' : ` · Total cotizado: ${money.format(amount)}`}
+                    </span>
+                  ) : null}
                 </span>
                 <Integrity value={item.integrity} />
               </button>
@@ -1387,6 +1409,60 @@ function WorkBoard({ lines, documentTotal, subjectId, compact = false }) {
   );
 }
 
+const PAINT_CORRECTIONS = [
+  ['exterior_repaint', 'Repintado exterior', { mode: 'same_color', coverage: 'exterior' }],
+  ['exterior_with_interiors', 'Repintado exterior con interiores', { mode: 'same_color', coverage: 'exterior_and_interiors' }],
+  ['color_change_full', 'Cambio de color — exterior e interiores', { mode: 'color_change', coverage: 'exterior_and_interiors' }],
+  ['color_change_exterior', 'Cambio de color — solo exterior', { mode: 'color_change', coverage: 'exterior' }],
+  ['undetermined', 'Alcance por determinar', { mode: 'unknown', coverage: 'unknown' }],
+];
+
+function PaintScopeCorrection({ subjectId, scope }) {
+  const client = useQueryClient();
+  const [choice, setChoice] = useState('');
+  const save = useMutation({
+    mutationFn: () => {
+      const selected = PAINT_CORRECTIONS.find((item) => item[0] === choice);
+      if (!selected) throw new Error('alcance');
+      return correctPaintScope({
+        subjectId,
+        mode: selected[2].mode,
+        coverage: selected[2].coverage,
+        bodywork: scope?.bodywork ?? 'unknown',
+      });
+    },
+    onSuccess: async () => {
+      await client.invalidateQueries({
+        predicate: (query) => Array.isArray(query.queryKey) && query.queryKey.includes('calibration'),
+      });
+      setChoice('');
+    },
+  });
+  return (
+    <form className="mt-3 max-w-sm" onSubmit={(event) => { event.preventDefault(); if (choice) save.mutate(); }}>
+      <label className="block text-xs text-gray-500">
+        Corregir alcance
+        <select
+          value={choice}
+          aria-label="Corregir alcance"
+          onChange={(event) => setChoice(event.target.value)}
+          className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+        >
+          <option value="">Elegir clasificación</option>
+          {PAINT_CORRECTIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
+      <button
+        type="submit"
+        disabled={!choice || save.isPending}
+        className="mt-2 text-sm font-medium text-sky-800 underline decoration-sky-700 underline-offset-2 disabled:opacity-50 dark:text-sky-200"
+      >
+        {save.isPending ? 'Guardando corrección…' : 'Guardar corrección'}
+      </button>
+    </form>
+  );
+}
+
 export function CommercialDetail({ record }) {
   const revisions = record.revisions ?? [];
   const active = revisions.find((item) => item.id === record.headQuoteId) ?? revisions[revisions.length - 1] ?? null;
@@ -1400,11 +1476,14 @@ export function CommercialDetail({ record }) {
           <CatalogMark record={active ?? record} />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
+          <MetaChip>{paintScopeLabel(active?.paintScope ?? record.paintScope)}</MetaChip>
+          {paintBodyworkLabel(active?.paintScope ?? record.paintScope) ? <MetaChip>{paintBodyworkLabel(active?.paintScope ?? record.paintScope)}</MetaChip> : null}
           <MetaChip>{SERVICES[record.service] ?? 'Servicio no registrado'}</MetaChip>
           <Integrity value={record.integrity} />
           <MetaChip>{active?.revision ? `Revisión ${active.revision}` : 'Sin revisión'}</MetaChip>
         </div>
         {quoteId ? <ColorCorrection subjectId={quoteId} /> : null}
+        {quoteId ? <PaintScopeCorrection subjectId={quoteId} scope={active?.paintScope ?? record.paintScope} /> : null}
       </header>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <PriceCard label="Cotizado" value={active?.quotedMxn} validation={active?.quotedValidation} />

@@ -27,6 +27,7 @@ import {
   colorPresentation,
   colorDisplay,
   vehicleColorSuffix,
+  paintScopeLabel,
   vehicleIdentityLabel,
   severityVerified,
   severityEditorOpen,
@@ -905,4 +906,13 @@ test('la revisión agrupada toma solo declaraciones humanas pendientes', () => {
   const retry = retryDeclarations(review, [{ lineId: 'L2' }]);
   assert.deepEqual(retry.map((item) => item.lineId), ['L2']);
   assert.deepEqual(declaredSeverityReview([]), []);
+});
+
+test('el alcance de pintura distingue las tres categorías y el caso sin documentar', () => {
+  assert.equal(paintScopeLabel({ category: 'exterior_repaint' }), 'Repintado exterior');
+  assert.equal(paintScopeLabel({ category: 'exterior_with_interiors' }), 'Repintado exterior con interiores');
+  assert.equal(paintScopeLabel({ category: 'color_change_full' }), 'Cambio de color — exterior e interiores');
+  assert.equal(paintScopeLabel({ mode: 'color_change', coverage: 'exterior', category: null }), 'Cambio de color — solo exterior');
+  assert.equal(paintScopeLabel(null), 'Alcance por determinar');
+  assert.equal(calibrationListPath('opportunities', { paintCategory: 'exterior_repaint' }), '/api/calibration/opportunities?paintCategory=exterior_repaint');
 });

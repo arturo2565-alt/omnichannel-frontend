@@ -32,6 +32,13 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /line\.scope/);
   assert.match(panel, /Desconocido/);
   assert.match(panel, /Normalización pendiente/);
+  assert.match(panel, /paintScopeLabel\(preview\.paintScope\)/);
+  assert.match(page, /Repintado exterior/);
+  assert.match(page, /Repintado exterior con interiores/);
+  assert.match(page, /Cambio de color — exterior e interiores/);
+  assert.match(page, /Alcance por determinar/);
+  assert.match(page, /Corregir alcance/);
+  assert.match(page, /label="Alcance"/);
   assert.match(panel, /preview\.notes/);
   assert.match(panel, /preview\.conditions/);
   assert.match(panel, /Preparando expediente…/);
