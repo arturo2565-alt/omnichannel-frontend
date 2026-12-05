@@ -40,6 +40,7 @@ import {
   severityVerified,
   colorDisplay,
   paintBodyworkLabel,
+  paintScopeClassified,
   paintScopeLabel,
   vehicleIdentityLabel,
   sumDeclared,
@@ -479,7 +480,8 @@ function ListState({ state, pending, failed, tab, onSelect, selectedId, hasMore 
                     <CatalogMark record={item} />
                   </span>
                   <span className="mt-0.5 block truncate text-xs text-gray-500">
-                    {tab === 'paint' ? paintScopeLabel(item.paintScope) : id}
+                    {tab === 'paint' ? `Cobertura: ${paintScopeLabel(item.paintScope)}` : id}
+                    {tab === 'paint' && paintBodyworkLabel(item.paintScope) ? ` · Hojalatería: ${paintBodyworkLabel(item.paintScope)}` : ''}
                     {tab === 'paint' && item.currentColor ? ` · Color exterior: ${colorName(item.currentColor)}` : ''}
                     {tab === 'repairs' ? ` · ${EVIDENCE[item.evidence] ?? 'Sin fotografías'}` : ''}
                     {tab === 'paint' || amount == null ? '' : ` · ${money.format(amount)}`}
@@ -1416,50 +1418,109 @@ const PAINT_CORRECTIONS = [
   ['color_change_exterior', 'Cambio de color — solo exterior', { mode: 'color_change', coverage: 'exterior' }],
   ['undetermined', 'Alcance por determinar', { mode: 'unknown', coverage: 'unknown' }],
 ];
+const BODYWORK_INTENSITIES = [
+  ['unknown', 'Intensidad desconocida'],
+  ['light', 'Ligera'],
+  ['moderate', 'Media'],
+  ['major', 'Mayor'],
+];
+
+function coverageChoice(scope) {
+  if (scope?.category === 'exterior_repaint') return 'exterior_repaint';
+  if (scope?.category === 'exterior_with_interiors') return 'exterior_with_interiors';
+  if (scope?.category === 'color_change_full') return 'color_change_full';
+  if (scope?.mode === 'color_change' && scope?.coverage === 'exterior') return 'color_change_exterior';
+  return 'undetermined';
+}
 
 function PaintScopeCorrection({ subjectId, scope }) {
   const client = useQueryClient();
+  const classified = paintScopeClassified(scope);
+  const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState('');
+  const [intensity, setIntensity] = useState(scope?.bodyworkIntensity ?? 'unknown');
+  const selected = PAINT_CORRECTIONS.find((item) => item[0] === choice);
+  const unchanged = choice === coverageChoice(scope) && intensity === (scope?.bodyworkIntensity ?? 'unknown');
   const save = useMutation({
     mutationFn: () => {
-      const selected = PAINT_CORRECTIONS.find((item) => item[0] === choice);
-      if (!selected) throw new Error('alcance');
+      if (!selected || unchanged) throw new Error('alcance');
       return correctPaintScope({
         subjectId,
         mode: selected[2].mode,
         coverage: selected[2].coverage,
-        bodywork: scope?.bodywork ?? 'unknown',
+        bodywork: intensity === 'unknown' ? (scope?.bodywork ?? 'unknown') : 'included',
+        bodyworkIntensity: intensity,
       });
     },
     onSuccess: async () => {
       await client.invalidateQueries({
         predicate: (query) => Array.isArray(query.queryKey) && query.queryKey.includes('calibration'),
       });
-      setChoice('');
+      setOpen(false);
     },
   });
+  const close = () => {
+    setOpen(false);
+    setChoice('');
+    setIntensity(scope?.bodyworkIntensity ?? 'unknown');
+  };
+  const bodywork = paintBodyworkLabel(scope);
   return (
-    <form className="mt-3 max-w-sm" onSubmit={(event) => { event.preventDefault(); if (choice) save.mutate(); }}>
-      <label className="block text-xs text-gray-500">
-        Corregir alcance
-        <select
-          value={choice}
-          aria-label="Corregir alcance"
-          onChange={(event) => setChoice(event.target.value)}
-          className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+    <div className="mt-3 max-w-sm">
+      <p className="text-sm">Cobertura: {paintScopeLabel(scope)}</p>
+      {bodywork ? <p className="mt-1 text-sm">Hojalatería: {bodywork}</p> : null}
+      {open ? (
+        <form className="mt-3" onSubmit={(event) => { event.preventDefault(); if (selected && !unchanged) save.mutate(); }}>
+          <label className="block text-xs text-gray-500">
+            Clasificación
+            <select
+              value={choice}
+              aria-label="Elegir clasificación"
+              onChange={(event) => setChoice(event.target.value)}
+              className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+            >
+              <option value="">Elegir clasificación</option>
+              {PAINT_CORRECTIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          <label className="mt-2 block text-xs text-gray-500">
+            Hojalatería
+            <select
+              value={intensity}
+              aria-label="Intensidad de hojalatería"
+              onChange={(event) => setIntensity(event.target.value)}
+              className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+            >
+              {BODYWORK_INTENSITIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          <div className="mt-2 flex gap-3">
+            <button
+              type="submit"
+              disabled={!choice || unchanged || save.isPending}
+              className="text-sm font-medium text-sky-800 underline decoration-sky-700 underline-offset-2 disabled:opacity-50 dark:text-sky-200"
+            >
+              {save.isPending ? 'Guardando corrección…' : 'Guardar corrección'}
+            </button>
+            <button type="button" onClick={close} className="text-sm text-gray-500 underline underline-offset-2">
+              Cancelar
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          className="mt-2 text-sm font-medium text-sky-800 underline decoration-sky-700 underline-offset-2 dark:text-sky-200"
+          onClick={() => {
+            setChoice(coverageChoice(scope));
+            setIntensity(scope?.bodyworkIntensity ?? 'unknown');
+            setOpen(true);
+          }}
         >
-          <option value="">Elegir clasificación</option>
-          {PAINT_CORRECTIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select>
-      </label>
-      <button
-        type="submit"
-        disabled={!choice || save.isPending}
-        className="mt-2 text-sm font-medium text-sky-800 underline decoration-sky-700 underline-offset-2 disabled:opacity-50 dark:text-sky-200"
-      >
-        {save.isPending ? 'Guardando corrección…' : 'Guardar corrección'}
-      </button>
-    </form>
+          {classified ? 'Corregir alcance' : 'Definir alcance'}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -1476,12 +1537,10 @@ export function CommercialDetail({ record }) {
           <CatalogMark record={active ?? record} />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <MetaChip>{paintScopeLabel(active?.paintScope ?? record.paintScope)}</MetaChip>
-          {paintBodyworkLabel(active?.paintScope ?? record.paintScope) ? <MetaChip>{paintBodyworkLabel(active?.paintScope ?? record.paintScope)}</MetaChip> : null}
-          <MetaChip>{SERVICES[record.service] ?? 'Servicio no registrado'}</MetaChip>
           <Integrity value={record.integrity} />
           <MetaChip>{active?.revision ? `Revisión ${active.revision}` : 'Sin revisión'}</MetaChip>
         </div>
+        <p className="mt-2 text-xs text-gray-400">Contrato: {SERVICES[record.service] ?? 'Servicio no registrado'}</p>
         {quoteId ? <ColorCorrection subjectId={quoteId} /> : null}
         {quoteId ? <PaintScopeCorrection subjectId={quoteId} scope={active?.paintScope ?? record.paintScope} /> : null}
       </header>
@@ -1491,10 +1550,12 @@ export function CommercialDetail({ record }) {
         <PriceCard label="Cobrado" value={active?.collectedMxn} validation={active?.collectedValidation} />
       </div>
       <LinkedEvidence kind="commercial" quoteId={quoteId} />
-      <section>
-        <h3 className="text-sm font-semibold">Alcance</h3>
-        <ScopeList items={active?.workScope} />
-      </section>
+      {additionalWork(active?.workScope).length ? (
+        <section>
+          <h3 className="text-sm font-semibold">Trabajos adicionales</h3>
+          <ScopeList items={additionalWork(active?.workScope)} />
+        </section>
+      ) : null}
       <section>
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="text-sm font-semibold">Historial de revisiones</h3>
@@ -1529,7 +1590,7 @@ export function CommercialDetail({ record }) {
                     <RevisionPrice label="Contratado" value={revision.contractedMxn} validation={revision.contractedValidation} />
                     <RevisionPrice label="Cobrado" value={revision.collectedMxn} validation={revision.collectedValidation} />
                   </dl>
-                  {(revision.workScope ?? []).length ? <ScopeList items={revision.workScope} compact /> : null}
+                  {additionalWork(revision.workScope).length ? <ScopeList items={additionalWork(revision.workScope)} compact /> : null}
                 </li>
               );
             })}
@@ -1570,6 +1631,10 @@ function RevisionPrice({ label, value, validation }) {
       </dd>
     </div>
   );
+}
+
+function additionalWork(items) {
+  return (items ?? []).filter((item) => item !== 'bodywork');
 }
 
 function ScopeList({ items, compact = false }) {

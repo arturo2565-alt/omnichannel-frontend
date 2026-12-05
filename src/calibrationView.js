@@ -681,8 +681,14 @@ export function paintScopeLabel(scope) {
   return 'Alcance por determinar';
 }
 
+export function paintScopeClassified(scope) {
+  return paintScopeLabel(scope) !== 'Alcance por determinar';
+}
+
 export function paintBodyworkLabel(scope) {
-  if (scope?.bodywork === 'included') return 'Hojalatería incluida';
-  if (scope?.bodywork === 'not_included') return 'Sin hojalatería';
+  if (scope?.bodyworkIntensity === 'light') return 'Ligera';
+  if (scope?.bodyworkIntensity === 'moderate') return 'Media';
+  if (scope?.bodyworkIntensity === 'major') return 'Mayor';
+  if (scope?.bodywork === 'included') return 'Intensidad desconocida';
   return null;
 }

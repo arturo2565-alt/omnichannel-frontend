@@ -38,7 +38,13 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(page, /Cambio de color — exterior e interiores/);
   assert.match(page, /Alcance por determinar/);
   assert.match(page, /Corregir alcance/);
+  assert.match(page, /Definir alcance/);
+  assert.match(page, /Cancelar/);
+  assert.match(page, /Cobertura:/);
+  assert.match(page, /Hojalatería:/);
+  assert.match(page, /Contrato:/);
   assert.match(page, /label="Alcance"/);
+  assert.equal(page.includes('<h3 className="text-sm font-semibold">Alcance</h3>'), false);
   assert.match(panel, /preview\.notes/);
   assert.match(panel, /preview\.conditions/);
   assert.match(panel, /Preparando expediente…/);

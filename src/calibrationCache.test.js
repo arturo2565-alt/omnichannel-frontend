@@ -27,6 +27,7 @@ import {
   colorPresentation,
   colorDisplay,
   vehicleColorSuffix,
+  paintBodyworkLabel,
   paintScopeLabel,
   vehicleIdentityLabel,
   severityVerified,
@@ -914,5 +915,10 @@ test('el alcance de pintura distingue las tres categorías y el caso sin documen
   assert.equal(paintScopeLabel({ category: 'color_change_full' }), 'Cambio de color — exterior e interiores');
   assert.equal(paintScopeLabel({ mode: 'color_change', coverage: 'exterior', category: null }), 'Cambio de color — solo exterior');
   assert.equal(paintScopeLabel(null), 'Alcance por determinar');
+  assert.equal(paintBodyworkLabel({ bodywork: 'included', bodyworkIntensity: 'light' }), 'Ligera');
+  assert.equal(paintBodyworkLabel({ bodywork: 'included', bodyworkIntensity: 'moderate' }), 'Media');
+  assert.equal(paintBodyworkLabel({ bodywork: 'included', bodyworkIntensity: 'major' }), 'Mayor');
+  assert.equal(paintBodyworkLabel({ bodywork: 'included', bodyworkIntensity: 'unknown' }), 'Intensidad desconocida');
+  assert.equal(paintBodyworkLabel({ bodywork: 'unknown' }), null);
   assert.equal(calibrationListPath('opportunities', { paintCategory: 'exterior_repaint' }), '/api/calibration/opportunities?paintCategory=exterior_repaint');
 });

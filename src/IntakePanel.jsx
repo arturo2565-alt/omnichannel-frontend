@@ -276,10 +276,10 @@ export function IntakePanel({ onRecorded }) {
           ) : null}
           {preview.colors?.requested ? <p className="mt-1 text-sm">Color solicitado: {preview.colors.requested}</p> : null}
           {preview.channel === 'cq' ? (
-            <p className="mt-1 text-sm">
-              {paintScopeLabel(preview.paintScope)}
-              {paintBodyworkLabel(preview.paintScope) ? ` · ${paintBodyworkLabel(preview.paintScope)}` : ''}
-            </p>
+            <>
+              <p className="mt-1 text-sm">Cobertura: {paintScopeLabel(preview.paintScope)}</p>
+              {paintBodyworkLabel(preview.paintScope) ? <p className="mt-1 text-sm">Hojalatería: {paintBodyworkLabel(preview.paintScope)}</p> : null}
+            </>
           ) : null}
           {preview.notes?.length ? (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-900 dark:text-amber-100">
