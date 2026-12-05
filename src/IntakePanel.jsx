@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { prepareCalibrationIntake, registerCalibrationIntake } from './calibrationApi.js';
 import { INTAKE_CHANNEL, colorSourceLabel, intakeClearsForm, intakePhotoUrls, intakeResultLabel, intakeStatusLines } from './intakeView.js';
-import { paintBodyworkLabel, paintScopeLabel } from './calibrationView.js';
+import { breakdownLabel, groupWorkZones, paintBodyworkLabel, paintScopeLabel, priceBasisLabel, replacementConditionLabel, severityLevelLabel, viabilityLabel, workLabel, zoneIntervention } from './calibrationView.js';
 import {
   describeIncoming,
   filesFromClipboardData,
@@ -158,6 +158,22 @@ export function IntakePanel({ onRecorded }) {
     register.mutate(undefined, { onSettled: () => { registerLock.current = false; } });
   }
   const busy = prepare.isPending || register.isPending;
+  const priceField = (line, index) => (
+    <label className="text-xs text-gray-500">
+      Precio
+      <input
+        inputMode="numeric"
+        value={line.priceMxn}
+        aria-label={`Precio de ${line.part}`}
+        className={fieldClass}
+        onChange={(event) => {
+          const next = lines.map((item, itemIndex) => itemIndex === index ? { ...item, priceMxn: event.target.value } : item);
+          setLines(next);
+          setDirty(true);
+        }}
+      />
+    </label>
+  );
 
   return (
     <section className="mt-4 min-w-0 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-labelledby="nuevo-expediente" aria-busy={busy} onPaste={onPaste}>
@@ -293,32 +309,56 @@ export function IntakePanel({ onRecorded }) {
           ) : null}
           <h3 className="mt-3 text-sm font-medium">Resumen financiero</h3>
           <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
-            {lines.map((line, index) => (
-              <li key={`${line.part}-${index}`} className="grid gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_7rem]">
-                <span className="break-words text-sm">
-                  {line.part}
-                  {line.partNormalization === 'pending' ? ' · Normalización pendiente' : ''}
-                  {line.scope ? ` · ${line.scope}` : ''}
-                  {line.treatment ? ` · ${line.treatment}` : ''}
-                  {line.severity ? ` · ${line.severity}` : ' · Desconocido'}
-                  {line.severitySource === 'visual_inference' ? ' · Propuesta IA' : ''}
-                </span>
-                <label className="text-xs text-gray-500">
-                  Precio
-                  <input
-                    inputMode="numeric"
-                    value={line.priceMxn}
-                    aria-label={`Precio de ${line.part}`}
-                    className={fieldClass}
-                    onChange={(event) => {
-                      const next = lines.map((item, itemIndex) => itemIndex === index ? { ...item, priceMxn: event.target.value } : item);
-                      setLines(next);
-                      setDirty(true);
-                    }}
-                  />
-                </label>
-              </li>
-            ))}
+            {groupWorkZones(lines).flatMap((zone) => {
+              const intervention = zoneIntervention(zone.lines);
+              if (intervention) {
+                return [(
+                  <li key={zone.id} className="py-2">
+                    <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+                      <span className="break-words text-sm font-medium">{zone.name}</span>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums">{zone.subtotal == null ? '' : zone.subtotal.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })}</span>
+                    </div>
+                    <p className="mt-1 text-sm">Daño original: {intervention.originalDamage}</p>
+                    <p className="text-sm">Viabilidad: {intervention.viability}</p>
+                    <p className="text-sm">Tratamiento: {intervention.treatment}</p>
+                    <p className="text-xs text-gray-500">Dos conceptos de una sola intervención.</p>
+                    <ul className="mt-2 space-y-2">
+                      {zone.lines.map((line) => {
+                        const index = lines.indexOf(line);
+                        return (
+                          <li key={`${line.part}-${index}`} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_7rem]">
+                            <span className="break-words text-sm">
+                              {breakdownLabel(line)}
+                              {replacementConditionLabel(line) ? ` · ${replacementConditionLabel(line)}` : ''}
+                              {priceBasisLabel(line) ? ` · ${priceBasisLabel(line)}` : ''}
+                              {line.commercialMarkupIncluded === true ? ' · Incluye el incremento comercial. No es el costo de compra.' : ''}
+                            </span>
+                            {priceField(line, index)}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </li>
+                )];
+              }
+              return zone.lines.map((line) => {
+                const index = lines.indexOf(line);
+                return (
+                  <li key={`${line.part}-${index}`} className="grid gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_7rem]">
+                    <span className="break-words text-sm">
+                      {line.part}
+                      {line.partNormalization === 'pending' ? ' · Normalización pendiente' : ''}
+                      {line.scope ? ` · ${line.scope}` : ''}
+                      {` · ${workLabel(line)}`}
+                      {line.severity ? ` · ${severityLevelLabel(line.severity)}` : ' · Desconocido'}
+                      {line.zoneViability && line.zoneViability !== 'unknown' ? ` · Viabilidad: ${viabilityLabel(line.zoneViability)}` : ''}
+                      {line.severitySource === 'visual_inference' ? ' · Propuesta IA' : ''}
+                    </span>
+                    {priceField(line, index)}
+                  </li>
+                );
+              });
+            })}
           </ul>
           <label className="mt-2 block max-w-xs text-xs text-gray-500">
             Total

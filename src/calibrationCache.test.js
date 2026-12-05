@@ -7,6 +7,11 @@ import {
 } from './calibrationPaths.js';
 import {
   amountLabel,
+  applyIntervention,
+  breakdownLabel,
+  priceBasisLabel,
+  replacementConditionLabel,
+  zoneIntervention,
   confirmTargets,
   confirmZoneLines,
   correspondencePending,
@@ -921,4 +926,68 @@ test('el alcance de pintura distingue las tres categorías y el caso sin documen
   assert.equal(paintBodyworkLabel({ bodywork: 'included', bodyworkIntensity: 'unknown' }), 'Intensidad desconocida');
   assert.equal(paintBodyworkLabel({ bodywork: 'unknown' }), null);
   assert.equal(calibrationListPath('opportunities', { paintCategory: 'exterior_repaint' }), '/api/calibration/opportunities?paintCategory=exterior_repaint');
+});
+
+test('una refacción y su montaje son dos precios de una sola zona', () => {
+  const lines = [
+    {
+      lineId: 'L01',
+      part: 'puerta trasera derecha',
+      treatment: 'replace',
+      charge: 'replacement_part',
+      priceMxn: 4500,
+      replacementKind: 'generic_high_quality',
+      replacementCondition: 'new_undamaged',
+      priceBasis: 'customer_estimate',
+      commercialMarkupIncluded: true,
+      zoneViability: 'non_repairable',
+      zoneOriginalSeverity: 'fuerte',
+      zoneAuthorizedTreatment: 'replace',
+    },
+    {
+      lineId: 'L02',
+      part: 'puerta trasera derecha',
+      treatment: 'mount_and_paint',
+      charge: 'work',
+      priceMxn: 4000,
+      zoneViability: 'non_repairable',
+      zoneOriginalSeverity: 'fuerte',
+      zoneAuthorizedTreatment: 'replace',
+    },
+    { lineId: 'L03', part: 'puerta delantera derecha', treatment: 'repair_paint', charge: 'work', priceMxn: 4500, severity: 'medio_fuerte' },
+    { lineId: 'L04', part: 'salpicadera trasera derecha', treatment: 'repair_paint', charge: 'work', priceMxn: 6500, severity: 'fuerte' },
+  ];
+  const zones = groupWorkZones(lines);
+  assert.equal(zones.length, 3);
+  assert.equal(zones[0].grouped, true);
+  assert.equal(zones[0].subtotal, 8500);
+  const edited = groupWorkZones(lines.map((line, index) => index === 1 ? { ...line, priceMxn: '4100' } : line));
+  assert.equal(edited[0].subtotal, 8600);
+  const incomplete = groupWorkZones(lines.map((line, index) => index === 1 ? { ...line, priceMxn: '' } : line));
+  assert.equal(incomplete[0].subtotal, null);
+  assert.deepEqual(zones[0].lines.map(breakdownLabel), ['Refacción genérica de alta calidad', 'Montaje y pintura']);
+  assert.equal(replacementConditionLabel(zones[0].lines[0]), 'Nueva y sin daño');
+  assert.equal(priceBasisLabel(zones[0].lines[0]), 'Precio estimado al cliente');
+  assert.equal(priceBasisLabel(zones[0].lines[1]), null);
+  assert.deepEqual(zoneIntervention(zones[0].lines), {
+    originalDamage: 'Fuerte',
+    viability: 'Irrecuperable',
+    treatment: 'Sustitución',
+  });
+  assert.equal(zoneIntervention(zones[1].lines), null);
+  assert.equal(zoneIntervention(zones[2].lines), null);
+  assert.deepEqual(zones.slice(1).map((zone) => zone.lines[0].priceMxn), [4500, 6500]);
+  const joined = applyIntervention([
+    { lineId: 'L01', part: 'Puerta trasera derecha', role: 'part', labor: null, quotedMxn: 4500, quotedValidation: 'human_confirmed' },
+    { lineId: 'L02', part: 'Puerta trasera derecha', role: 'labor', labor: 'mount_and_paint', quotedMxn: 4000, quotedValidation: 'human_confirmed' },
+  ], {
+    parts: [{ lineId: 'L01', part: 'puerta trasera derecha', kind: 'generic_high_quality', condition: 'new_undamaged', priceBasis: 'customer_estimate', commercialMarkupIncluded: true, amountMxn: 4500 }],
+    zones: [{ part: 'puerta trasera derecha', viability: 'non_repairable', originalSeverity: 'fuerte', authorizedTreatment: 'replace' }],
+  });
+  const center = groupWorkZones(joined);
+  assert.equal(center[0].subtotal, 8500);
+  assert.equal(zoneIntervention(center[0].lines).viability, 'Irrecuperable');
+  assert.equal(joined[0].quotedMxn, 4500);
+  assert.equal(joined[1].quotedMxn, 4000);
+  assert.equal(zoneIntervention([{ treatment: 'replace', priceMxn: 900 }]), null);
 });

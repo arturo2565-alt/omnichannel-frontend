@@ -51,8 +51,18 @@ export function zoneIdentity(line) {
   return name;
 }
 
+function typedInteger(value) {
+  if (Number.isInteger(value)) return value;
+  if (typeof value === 'string' && /^\d+$/.test(value)) {
+    const parsed = Number(value);
+    if (Number.isInteger(parsed)) return parsed;
+  }
+  return null;
+}
+
 export function lineAmount(line) {
-  if (Number.isInteger(line?.priceMxn)) return line.priceMxn;
+  const typed = typedInteger(line?.priceMxn);
+  if (typed != null) return typed;
   return declaredAmount(line?.quotedMxn, line?.quotedValidation);
 }
 
@@ -128,6 +138,82 @@ export function severityPresentation(annotation) {
 
 export function severityLevelLabel(level) {
   return SEVERITY_LEVEL_NAMES[level] ?? 'Desconocido';
+}
+
+const VIABILITY_LABELS = {
+  repairable: 'Reparable',
+  non_repairable: 'Irrecuperable',
+  uncertain: 'Viabilidad incierta',
+  unknown: 'No evaluada',
+};
+
+export function viabilityLabel(value) {
+  return VIABILITY_LABELS[value] ?? 'No evaluada';
+}
+
+export function priceBasisLabel(line) {
+  if (line?.priceBasis === 'customer_estimate') return 'Precio estimado al cliente';
+  if (line?.priceBasis === 'acquisition_cost') return 'Costo real de adquisición';
+  if (line?.priceBasis === 'supplier_confirmed') return 'Precio confirmado de proveedor';
+  if (line?.priceBasis === 'contracted') return 'Precio contratado';
+  return null;
+}
+
+export function replacementConditionLabel(line) {
+  return line?.replacementCondition === 'new_undamaged' ? 'Nueva y sin daño' : null;
+}
+
+export function breakdownLabel(line) {
+  if (isReplacementLine(line)) {
+    if (line?.replacementKind === 'generic_high_quality') return 'Refacción genérica de alta calidad';
+    if (line?.replacementKind === 'oem') return 'Refacción original';
+    if (line?.replacementKind === 'used_reconditioned') return 'Refacción usada o reacondicionada';
+    return 'Refacción';
+  }
+  if (line?.treatment === 'mount_and_paint' || line?.labor === 'mount_and_paint') return 'Montaje y pintura';
+  return workLabel(line);
+}
+
+function isReplacementLine(line) {
+  return line?.charge === 'replacement_part'
+    || Boolean(line?.replacementKind)
+    || line?.replacementCondition === 'new_undamaged'
+    || line?.priceBasis === 'customer_estimate'
+    || line?.priceBasis === 'acquisition_cost'
+    || line?.priceBasis === 'supplier_confirmed'
+    || line?.priceBasis === 'contracted';
+}
+
+export function zoneIntervention(lines = []) {
+  if (!lines.some(isReplacementLine)) return null;
+  const severity = lines.find((line) => line?.zoneOriginalSeverity)?.zoneOriginalSeverity ?? null;
+  const viability = lines.find((line) => line?.zoneViability)?.zoneViability ?? 'unknown';
+  const treatment = lines.find((line) => line?.zoneAuthorizedTreatment)?.zoneAuthorizedTreatment ?? 'replace';
+  return {
+    originalDamage: severity ? severityLevelLabel(severity) : 'No evaluada',
+    viability: viabilityLabel(viability),
+    treatment: treatment === 'replace' ? 'Sustitución' : 'No evaluada',
+  };
+}
+
+export function applyIntervention(lines = [], intervention) {
+  if (!intervention) return lines ?? [];
+  return (lines ?? []).map((line) => {
+    const part = (intervention.parts ?? []).find((item) => item.lineId === line.lineId);
+    const zone = (intervention.zones ?? []).find((item) => normalizeZoneName(item.part) === normalizeZoneName(line.part));
+    if (!part && !zone) return line;
+    return {
+      ...line,
+      charge: part ? 'replacement_part' : line.charge,
+      replacementKind: part?.kind && part.kind !== 'unknown' ? part.kind : null,
+      replacementCondition: part?.condition === 'new_undamaged' ? 'new_undamaged' : null,
+      priceBasis: part?.priceBasis ?? 'unknown',
+      commercialMarkupIncluded: part?.commercialMarkupIncluded === true ? true : null,
+      zoneViability: zone?.viability ?? 'unknown',
+      zoneOriginalSeverity: zone?.originalSeverity ?? null,
+      zoneAuthorizedTreatment: zone?.authorizedTreatment ?? null,
+    };
+  });
 }
 
 const COLOR_PROVENANCE = new Set(['human_declaration', 'visual_inference', 'unknown', 'authenticated_owner']);
@@ -428,8 +514,8 @@ export function lineCharge(line) {
     return line.labor === 'repair' || line.labor === 'paint' || line.labor === 'mount_and_paint' ? 'labor' : null;
   }
   if (line?.role != null) return null;
-  if (line?.treatment === 'replace') return 'part';
-  if (line?.treatment === 'paint' || line?.treatment === 'repair') return 'labor';
+  if (line?.charge === 'replacement_part' || line?.treatment === 'replace') return 'part';
+  if (line?.treatment === 'mount_and_paint' || line?.treatment === 'paint' || line?.treatment === 'repair') return 'labor';
   return null;
 }
 

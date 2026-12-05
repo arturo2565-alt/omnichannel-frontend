@@ -27,10 +27,16 @@ import {
   financialPresentation,
   galleryMove,
   groupObservations,
+  applyIntervention,
+  breakdownLabel,
   groupWorkZones,
   lineAmount,
   listAmount,
   presentedAmountLabel,
+  priceBasisLabel,
+  viabilityLabel,
+  replacementConditionLabel,
+  zoneIntervention,
   retryDeclarations,
   severityChangeRequested,
   severityLevelLabel,
@@ -556,7 +562,7 @@ export function VisualDetail({ record }) {
         </div>
         <ColorCorrection subjectId={record.id} />
       </header>
-      <WorkBoard lines={record.lines} documentTotal={record.quotedTotalMxn} subjectId={record.id} />
+      <WorkBoard lines={record.lines} documentTotal={record.quotedTotalMxn} subjectId={record.id} intervention={record.intervention} />
       <ObservationBoard observations={record.observations} lines={record.lines} />
       <section>
         <h3 className="text-sm font-semibold">Fotografías</h3>
@@ -999,7 +1005,7 @@ export function RepairDetail({ record }) {
         {collected == null ? null : <PriceCard label="Cobrado" value={collected} validation="human_confirmed" />}
       </div>
       <LinkedEvidence kind="repair" quoteId={quoteId} />
-      <WorkBoard lines={active?.lines} documentTotal={active?.quotedTotalMxn} subjectId={quoteId} />
+      <WorkBoard lines={active?.lines} documentTotal={active?.quotedTotalMxn} subjectId={quoteId} intervention={active?.intervention} />
       <section>
         <h3 className="text-sm font-semibold">Condiciones</h3>
         {active?.conditions?.length ? (
@@ -1061,7 +1067,7 @@ function RepairRevision({ revision, active, expanded, onToggle }) {
         {active ? <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-800 dark:bg-sky-900 dark:text-sky-100">Activa</span> : null}
       </button>
       <div id={panelId} hidden={!expanded}>
-        <WorkBoard lines={revision.lines} documentTotal={revision.quotedTotalMxn} subjectId={revision.id} compact />
+        <WorkBoard lines={revision.lines} documentTotal={revision.quotedTotalMxn} subjectId={revision.id} intervention={revision.intervention} compact />
         <div className="mt-3">
           <h3 className="text-sm font-semibold">Condiciones</h3>
           {revision.conditions?.length ? (
@@ -1285,7 +1291,8 @@ function EconomicSummary({ summary }) {
 function ZoneCard({ zone, subjectId, compact = false, onZoneResult, pendingIds, mode }) {
   const [open, setOpen] = useState(true);
   const panelId = `zone-${subjectId}-${zone.id}`;
-  const labels = zone.lines.map((line) => presentedAmountLabel(line, mode)).filter(Boolean).join(' · ');
+  const intervention = zoneIntervention(zone.lines);
+  const labels = zone.lines.map((line) => (intervention ? breakdownLabel(line) : presentedAmountLabel(line, mode))).filter(Boolean).join(' · ');
   const severity = zoneSeverity(zone.lines);
   return (
     <li className="min-w-0 rounded-xl border border-gray-200 p-3 dark:border-gray-800">
@@ -1302,7 +1309,18 @@ function ZoneCard({ zone, subjectId, compact = false, onZoneResult, pendingIds, 
         </span>
         <span className="shrink-0 text-sm font-semibold tabular-nums">{zone.subtotal == null ? 'Incompleto' : money.format(zone.subtotal)}</span>
       </button>
-      {severity.show ? (
+      {intervention ? (
+        <div className="mt-2 space-y-0.5 text-sm">
+          <p>Daño original: {intervention.originalDamage}</p>
+          <p>Viabilidad: {intervention.viability}</p>
+          <p>Tratamiento: {intervention.treatment}</p>
+          <p className="text-xs text-gray-500">Dos conceptos de una sola intervención.</p>
+        </div>
+      ) : null}
+      {!intervention && zone.lines.some((line) => line.zoneViability && line.zoneViability !== 'unknown') ? (
+        <p className="mt-2 text-sm">Viabilidad: {viabilityLabel(zone.lines.find((line) => line.zoneViability && line.zoneViability !== 'unknown').zoneViability)}</p>
+      ) : null}
+      {severity.show && !intervention ? (
         <div className="mt-2">
           <SeverityNote subjectId={subjectId} lineIds={severity.lineIds} annotation={severity.annotation} compact={compact} onZoneResult={onZoneResult} pendingIds={pendingIds} />
         </div>
@@ -1316,9 +1334,12 @@ function ZoneCard({ zone, subjectId, compact = false, onZoneResult, pendingIds, 
             return (
               <li key={line.lineId ?? `${line.role}-${line.part}`} className="flex min-w-0 flex-col gap-0.5 text-sm">
                 <span className="flex min-w-0 items-start justify-between gap-3">
-                  <span className="min-w-0 break-words text-gray-600 dark:text-gray-300">{presentedAmountLabel(line, mode)}</span>
+                  <span className="min-w-0 break-words text-gray-600 dark:text-gray-300">{intervention ? breakdownLabel(line) : presentedAmountLabel(line, mode)}</span>
                   <span className="shrink-0 tabular-nums">{amount == null ? 'No proporcionado' : money.format(amount)}</span>
                 </span>
+                {intervention && replacementConditionLabel(line) ? <span className="text-xs text-gray-500">{replacementConditionLabel(line)}</span> : null}
+                {intervention && priceBasisLabel(line) ? <span className="text-xs text-gray-500">{priceBasisLabel(line)}</span> : null}
+                {intervention && line.commercialMarkupIncluded === true ? <span className="text-xs text-gray-500">Incluye el incremento comercial. No es el costo de compra.</span> : null}
                 {contracted == null ? null : <span className="text-xs text-gray-500">Contratado {money.format(contracted)}</span>}
                 {collected == null ? null : <span className="text-xs text-gray-500">Cobrado {money.format(collected)}</span>}
               </li>
@@ -1377,8 +1398,9 @@ function DeclarationReview({ subjectId, lines }) {
   );
 }
 
-function WorkBoard({ lines, documentTotal, subjectId, compact = false }) {
-  const zones = groupWorkZones(lines);
+function WorkBoard({ lines, documentTotal, subjectId, intervention = null, compact = false }) {
+  const prepared = applyIntervention(lines, intervention);
+  const zones = groupWorkZones(prepared);
   const summary = financialPresentation(lines, documentTotal);
   const [severityNotice, setSeverityNotice] = useState(null);
   const onZoneResult = (result) => {
