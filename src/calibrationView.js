@@ -392,6 +392,122 @@ const COLOR_SWATCHES = {
   hueso: '#e7e1d1',
 };
 
+export const PAINT_BASE_OPTIONS = [
+  { id: 'WHITE', label: 'Blanco', hex: '#f4f4f5' },
+  { id: 'BLACK', label: 'Negro', hex: '#18181b' },
+  { id: 'GRAY_SILVER', label: 'Gris/Plata', hex: '#cbd5e1' },
+  { id: 'RED', label: 'Rojo', hex: '#dc2626' },
+  { id: 'BLUE', label: 'Azul', hex: '#2563eb' },
+  { id: 'GREEN_YELLOW', label: 'Verde/Amarillo', hex: '#65a30d' },
+  { id: 'OTHER', label: 'Otro', hex: '#a1a1aa' },
+];
+
+export const PAINT_SYSTEM_OPTIONS = [
+  { id: 'STANDARD', label: 'Sólido / Metálico', pill: 'Estándar · +0%', rate: 0 },
+  { id: 'PEARL_TRICOAT', label: 'Perlado / Tricapa', pill: 'Perlado / Tricapa · +20%', rate: 0.2 },
+  { id: 'SPECIAL_MATTE', label: 'Mate / Especial', pill: 'Mate / Especial · +25%', rate: 0.25 },
+];
+
+const PAINT_BASE_WORDS = {
+  WHITE: ['blanco', 'marfil', 'hueso', 'crema'],
+  BLACK: ['negro'],
+  GRAY_SILVER: ['gris', 'plata', 'plateado', 'grafito'],
+  RED: ['rojo', 'guinda', 'vino', 'tinto'],
+  BLUE: ['azul'],
+  GREEN_YELLOW: ['verde', 'amarillo'],
+  OTHER: ['naranja', 'cafe', 'beige', 'dorado', 'cobre', 'bronce', 'arena'],
+};
+
+export function paintClassPresentation(annotation) {
+  const literal = typeof annotation?.literalColor === 'string' && annotation.literalColor.trim()
+    ? annotation.literalColor.trim()
+    : (typeof annotation?.exteriorColor === 'string' ? annotation.exteriorColor.trim() : '');
+  const base = PAINT_BASE_OPTIONS.some((item) => item.id === annotation?.baseColor)
+    ? annotation.baseColor
+    : baseFromLiteral(literal);
+  const system = PAINT_SYSTEM_OPTIONS.some((item) => item.id === annotation?.paintSystem)
+    ? annotation.paintSystem
+    : systemFromFinish(annotation?.finish);
+  const option = PAINT_BASE_OPTIONS.find((item) => item.id === base);
+  const systemOption = PAINT_SYSTEM_OPTIONS.find((item) => item.id === system);
+  const literalLabel = literal ? literal.charAt(0).toLocaleUpperCase('es-MX') + literal.slice(1) : '';
+  return {
+    baseColor: base,
+    baseLabel: literalLabel || option?.label || 'Color no determinado',
+    swatch: option?.hex ?? colorSwatch(literal),
+    paintSystem: system,
+    systemLabel: systemOption?.pill ?? 'Acabado no especificado',
+    showRate: Boolean(systemOption),
+  };
+}
+
+export function simulatePaintSurcharge(lines, paintSystem) {
+  const rows = Array.isArray(lines) ? lines : [];
+  const separated = rows.filter(isSeparatedPaintLine);
+  const combined = rows.some(isCombinedPaintLine);
+  if (!PAINT_SYSTEM_OPTIONS.some((item) => item.id === paintSystem)) {
+    return { status: 'unspecified', adjustmentMxn: null, message: null, replacesQuote: false };
+  }
+  if (separated.length === 0 && combined) {
+    return {
+      status: 'not_separable',
+      adjustmentMxn: null,
+      message: 'Recargo no calculable sin desglose de pintura',
+      replacesQuote: false,
+    };
+  }
+  const amounts = separated.map(authorizedPaintAmount);
+  if (separated.length === 0 || amounts.some((amount) => amount == null)) {
+    return { status: 'not_applicable', adjustmentMxn: null, message: null, replacesQuote: false };
+  }
+  const baseMxn = amounts.reduce((sum, amount) => sum + amount, 0);
+  const rate = PAINT_SYSTEM_OPTIONS.find((item) => item.id === paintSystem).rate;
+  const adjustedMxn = Math.round(baseMxn * (1 + rate));
+  return {
+    status: 'simulated',
+    baseMxn,
+    adjustedMxn,
+    adjustmentMxn: adjustedMxn - baseMxn,
+    rate,
+    message: 'Simulación comercial propuesta. No modifica la cotización.',
+    replacesQuote: false,
+  };
+}
+
+function baseFromLiteral(literal) {
+  const tokens = String(literal ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es-MX').split(/[^a-z0-9]+/).filter(Boolean);
+  for (const [base, words] of Object.entries(PAINT_BASE_WORDS)) {
+    if (tokens.some((token) => words.includes(token))) return base;
+  }
+  return null;
+}
+
+function systemFromFinish(finish) {
+  const token = String(finish ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es-MX');
+  if (!token) return null;
+  if (token === 'mate') return 'SPECIAL_MATTE';
+  if (token === 'tricapa' || token === 'perlado') return 'PEARL_TRICOAT';
+  if (['metalico', 'metalizado', 'solido', 'brillante', 'bicapa'].includes(token)) return 'STANDARD';
+  return null;
+}
+
+function isSeparatedPaintLine(line) {
+  if (line?.charge === 'replacement_part' || line?.role === 'part') return false;
+  if (line?.labor === 'mount_and_paint' || line?.treatment === 'mount_and_paint') return false;
+  return line?.treatment === 'paint' || line?.labor === 'paint';
+}
+
+function isCombinedPaintLine(line) {
+  return line?.treatment === 'repair_paint' || line?.treatment === 'replace_paint' || line?.treatment === 'mount_and_paint' || line?.labor === 'mount_and_paint';
+}
+
+function authorizedPaintAmount(line) {
+  const validation = line?.quotedValidation ?? line?.validation;
+  const amount = line?.quotedMxn ?? line?.priceMxn;
+  if (validation !== 'human_confirmed' || !Number.isInteger(amount) || amount < 1) return null;
+  return amount;
+}
+
 export function colorSwatch(label) {
   const key = String(label ?? '').trim().toLocaleLowerCase('es-MX');
   return COLOR_SWATCHES[key] ?? null;

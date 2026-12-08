@@ -47,6 +47,10 @@ import {
   severityEditorOpen,
   severityVerified,
   colorDisplay,
+  paintClassPresentation,
+  simulatePaintSurcharge,
+  PAINT_BASE_OPTIONS,
+  PAINT_SYSTEM_OPTIONS,
   internalDamagePresentation,
   paintBodyworkLabel,
   paintScopeClassified,
@@ -560,6 +564,7 @@ export function VisualDetail({ record }) {
     <div className="flex min-w-0 flex-col gap-4">
       <header className="min-w-0">
         <VehicleIdentity record={record} heading />
+        <PaintClassPills annotation={record.colorAnnotation} />
         <p className="mt-1 text-sm text-gray-500">{record.id}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <MetaChip>{ARCHIVE[record.archiveStatus] ?? record.archiveStatus}</MetaChip>
@@ -568,7 +573,7 @@ export function VisualDetail({ record }) {
         <ColorCorrection subjectId={record.id} />
         <InternalDamageReview subjectId={record.id} note={record.internalDamage} />
       </header>
-      <WorkBoard lines={record.lines} documentTotal={record.quotedTotalMxn} subjectId={record.id} intervention={record.intervention} />
+      <WorkBoard lines={record.lines} documentTotal={record.quotedTotalMxn} subjectId={record.id} intervention={record.intervention} colorAnnotation={record.colorAnnotation} />
       <ObservationBoard observations={record.observations} lines={record.lines} />
       <section>
         <h3 className="text-sm font-semibold">Fotografías</h3>
@@ -990,11 +995,12 @@ export function RepairDetail({ record }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <header>
-        <h2 className="break-all text-2xl font-semibold tracking-tight">{quoteId}</h2>
-        <div className="mt-1 min-w-0 text-sm text-gray-600 dark:text-gray-300">
+        <div className="min-w-0 text-sm text-gray-600 dark:text-gray-300">
           <VehicleIdentity record={active ?? record} />
           <CatalogMark record={active ?? record} />
         </div>
+        <PaintClassPills annotation={(active ?? record).colorAnnotation} />
+        <h2 className="mt-1 break-all text-2xl font-semibold tracking-tight">{quoteId}</h2>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <MetaChip>Evidencia textual</MetaChip>
           <Integrity value={record.integrity} />
@@ -1012,7 +1018,7 @@ export function RepairDetail({ record }) {
         {collected == null ? null : <PriceCard label="Cobrado" value={collected} validation="human_confirmed" />}
       </div>
       <LinkedEvidence kind="repair" quoteId={quoteId} />
-      <WorkBoard lines={active?.lines} documentTotal={active?.quotedTotalMxn} subjectId={quoteId} intervention={active?.intervention} />
+      <WorkBoard lines={active?.lines} documentTotal={active?.quotedTotalMxn} subjectId={quoteId} intervention={active?.intervention} colorAnnotation={(active ?? record).colorAnnotation} />
       <section>
         <h3 className="text-sm font-semibold">Condiciones</h3>
         {active?.conditions?.length ? (
@@ -1405,7 +1411,7 @@ function DeclarationReview({ subjectId, lines }) {
   );
 }
 
-function WorkBoard({ lines, documentTotal, subjectId, intervention = null, compact = false }) {
+function WorkBoard({ lines, documentTotal, subjectId, intervention = null, compact = false, colorAnnotation = null }) {
   const prepared = applyIntervention(lines, intervention);
   const zones = groupWorkZones(prepared);
   const summary = financialPresentation(lines, documentTotal);
@@ -1417,6 +1423,7 @@ function WorkBoard({ lines, documentTotal, subjectId, intervention = null, compa
   return (
     <section className={compact ? 'mt-3' : 'flex flex-col gap-3'}>
       {compact ? null : <DeclarationReview subjectId={subjectId} lines={lines} />}
+      {compact ? null : <PaintSurchargeNote lines={prepared} annotation={colorAnnotation} documentTotal={documentTotal} />}
       {compact ? (
         summary.reconciles ? null : (
           <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
@@ -1560,11 +1567,12 @@ export function CommercialDetail({ record }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <header className="min-w-0">
-        <h2 className="break-words text-2xl font-semibold tracking-tight">{quoteId}</h2>
-        <div className="mt-1 min-w-0 text-sm text-gray-600 dark:text-gray-300">
+        <div className="min-w-0 text-sm text-gray-600 dark:text-gray-300">
           <VehicleIdentity record={active ?? record} />
           <CatalogMark record={active ?? record} />
         </div>
+        <PaintClassPills annotation={(active ?? record).colorAnnotation} />
+        <h2 className="mt-1 break-words text-2xl font-semibold tracking-tight">{quoteId}</h2>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Integrity value={record.integrity} />
           <MetaChip>{active?.revision ? `Revisión ${active.revision}` : 'Sin revisión'}</MetaChip>
@@ -1752,12 +1760,37 @@ function InternalDamageReview({ subjectId, note }) {
   );
 }
 
+function PaintClassPills({ annotation }) {
+  const view = paintClassPresentation(annotation);
+  return (
+    <div className="mt-2 flex min-w-0 flex-wrap gap-1.5">
+      <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+        <ColorDot hex={view.swatch} />
+        <span className="truncate">{view.baseLabel}</span>
+      </span>
+      <span className="inline-flex max-w-full items-center rounded-full border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
+        <span className="truncate">{view.systemLabel}</span>
+      </span>
+    </div>
+  );
+}
+
+function PaintSurchargeNote({ lines, annotation, documentTotal }) {
+  const view = paintClassPresentation(annotation);
+  const simulation = simulatePaintSurcharge(lines, view.paintSystem);
+  if (simulation.status === 'unspecified' || simulation.status === 'not_applicable') return null;
+  return (
+    <p className="rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-600 dark:border-gray-800 dark:text-gray-300">
+      {simulation.status === 'simulated'
+        ? `Simulación comercial propuesta. Pintura ${money.format(simulation.baseMxn)} → ${money.format(simulation.adjustedMxn)}. No modifica la cotización${documentTotal == null ? '' : ` de ${money.format(documentTotal)}`}.`
+        : simulation.message}
+    </p>
+  );
+}
+
 function ColorBadge({ annotation }) {
   const color = colorDisplay(annotation);
-  if (!color) return null;
-  if (color.mode === 'unknown') {
-    return <p className="mt-1 break-words text-xs text-gray-400">Color no determinado</p>;
-  }
+  if (!color || color.mode === 'unknown' || color.mode === 'single') return null;
   if (color.mode === 'change') {
     const items = [color.current, color.requested, color.original].filter(Boolean);
     if (items.length === 0) return null;
@@ -1804,18 +1837,39 @@ function ColorDot({ hex }) {
 
 function ColorCorrection({ subjectId }) {
   const client = useQueryClient();
+  const saving = useRef(false);
   const [open, setOpen] = useState(false);
-  const [exteriorColor, setExteriorColor] = useState('');
+  const [baseColor, setBaseColor] = useState('');
+  const [paintSystem, setPaintSystem] = useState('');
+  const [literalColor, setLiteralColor] = useState('');
   const [requestedColor, setRequestedColor] = useState('');
+  const [paintCode, setPaintCode] = useState('');
+  const reset = () => {
+    setBaseColor('');
+    setPaintSystem('');
+    setLiteralColor('');
+    setRequestedColor('');
+    setPaintCode('');
+  };
+  useEffect(() => {
+    setOpen(false);
+    reset();
+  }, [subjectId]);
   const save = useMutation({
-    mutationFn: () => confirmVehicleColor({
-      subjectId,
-      exteriorColor: exteriorColor.trim(),
-      requestedColor: requestedColor.trim(),
-    }),
+    mutationFn: () => {
+      const tone = PAINT_BASE_OPTIONS.find((item) => item.id === baseColor);
+      return confirmVehicleColor({
+        subjectId,
+        exteriorColor: literalColor.trim() || tone?.label || '',
+        requestedColor: requestedColor.trim(),
+        paintCode: paintCode.trim(),
+        baseColor,
+        paintSystem: paintSystem || null,
+      });
+    },
     onSuccess: async () => {
-      setExteriorColor('');
-      setRequestedColor('');
+      setOpen(false);
+      reset();
       await client.invalidateQueries({
         predicate: (query) => Array.isArray(query.queryKey) && query.queryKey.includes('calibration') && query.queryKey.includes('detail'),
       });
@@ -1837,37 +1891,78 @@ function ColorCorrection({ subjectId }) {
       className="mt-3 flex min-w-0 flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!exteriorColor.trim()) return;
-        save.mutate();
+        if (!baseColor || save.isPending || saving.current) return;
+        saving.current = true;
+        save.mutate(undefined, { onSettled: () => { saving.current = false; } });
       }}
     >
-      <label className="min-w-0 text-xs text-gray-500" htmlFor={`color-exterior-${subjectId}`}>
-        Color exterior
-        <input
-          id={`color-exterior-${subjectId}`}
-          value={exteriorColor}
-          onChange={(event) => setExteriorColor(event.target.value)}
-          className="mt-1 w-full min-w-0 break-words rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100"
-        />
-      </label>
-      <label className="min-w-0 text-xs text-gray-500" htmlFor={`color-requested-${subjectId}`}>
-        Color solicitado
-        <input
-          id={`color-requested-${subjectId}`}
-          value={requestedColor}
-          onChange={(event) => setRequestedColor(event.target.value)}
-          className="mt-1 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100"
-        />
-      </label>
-      <button
-        type="submit"
-        disabled={save.isPending || !exteriorColor.trim()}
-        className="w-fit rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:opacity-50 dark:border-gray-700 dark:text-gray-100"
-      >
-        Corregir color
-      </button>
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Tono visual">
+        {PAINT_BASE_OPTIONS.map((tone) => (
+          <button
+            key={tone.id}
+            type="button"
+            aria-pressed={baseColor === tone.id}
+            onClick={() => setBaseColor(tone.id)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs ${baseColor === tone.id ? 'border-sky-500 text-gray-900 dark:text-gray-100' : 'border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-300'}`}
+          >
+            <ColorDot hex={tone.hex} />
+            {tone.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Sistema de pintura">
+        <button
+          type="button"
+          aria-pressed={paintSystem === ''}
+          onClick={() => setPaintSystem('')}
+          className={`rounded-full border px-2 py-1 text-xs ${paintSystem === '' ? 'border-sky-500 text-gray-900 dark:text-gray-100' : 'border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-300'}`}
+        >
+          No especificado
+        </button>
+        {PAINT_SYSTEM_OPTIONS.map((system) => (
+          <button
+            key={system.id}
+            type="button"
+            aria-pressed={paintSystem === system.id}
+            onClick={() => setPaintSystem(system.id)}
+            className={`rounded-full border px-2 py-1 text-xs ${paintSystem === system.id ? 'border-sky-500 text-gray-900 dark:text-gray-100' : 'border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-300'}`}
+          >
+            {system.label}
+          </button>
+        ))}
+      </div>
+      <details className="text-xs text-gray-500">
+        <summary>Color original, solicitado y código</summary>
+        <label className="mt-2 block" htmlFor={`color-literal-${subjectId}`}>
+          Nombre literal
+          <input id={`color-literal-${subjectId}`} value={literalColor} onChange={(event) => setLiteralColor(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100" />
+        </label>
+        <label className="mt-2 block" htmlFor={`color-requested-${subjectId}`}>
+          Color solicitado
+          <input id={`color-requested-${subjectId}`} value={requestedColor} onChange={(event) => setRequestedColor(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100" />
+        </label>
+        <label className="mt-2 block" htmlFor={`color-code-${subjectId}`}>
+          Código OEM
+          <input id={`color-code-${subjectId}`} value={paintCode} onChange={(event) => setPaintCode(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100" />
+        </label>
+      </details>
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={save.isPending || !baseColor}
+          className="w-fit rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:opacity-50 dark:border-gray-700 dark:text-gray-100"
+        >
+          Corregir color
+        </button>
+        <button
+          type="button"
+          onClick={() => { setOpen(false); reset(); }}
+          className="w-fit rounded-lg px-3 py-2 text-xs text-gray-500"
+        >
+          Cancelar
+        </button>
+      </div>
       {save.isError ? <p className="break-words text-xs text-amber-800 dark:text-amber-200">La corrección de color no se registró.</p> : null}
-      {save.isSuccess ? <p className="text-xs text-gray-500">Color corregido.</p> : null}
     </form>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { prepareCalibrationIntake, registerCalibrationIntake } from './calibrationApi.js';
 import { INTAKE_CHANNEL, colorSourceLabel, intakeClearsForm, intakePhotoUrls, intakeResultLabel, intakeStatusLines } from './intakeView.js';
-import { breakdownLabel, groupWorkZones, paintBodyworkLabel, paintScopeLabel, priceBasisLabel, replacementConditionLabel, severityLevelLabel, viabilityLabel, workLabel, zoneIntervention } from './calibrationView.js';
+import { PAINT_BASE_OPTIONS, PAINT_SYSTEM_OPTIONS, breakdownLabel, groupWorkZones, paintBodyworkLabel, paintScopeLabel, priceBasisLabel, replacementConditionLabel, severityLevelLabel, viabilityLabel, workLabel, zoneIntervention } from './calibrationView.js';
 import {
   describeIncoming,
   filesFromClipboardData,
@@ -42,6 +42,8 @@ export function IntakePanel({ onRecorded }) {
   const [total, setTotal] = useState('');
   const [reviewed, setReviewed] = useState(null);
   const [internalRegistered, setInternalRegistered] = useState(false);
+  const [baseColor, setBaseColor] = useState('');
+  const [paintSystem, setPaintSystem] = useState('');
   const prepare = useMutation({
     mutationFn: async () => {
       const photos = await Promise.all(attachments.items.map((item) => readPhoto(item.file)));
@@ -63,6 +65,8 @@ export function IntakePanel({ onRecorded }) {
       setTotal(next.totalMxn == null ? '' : String(next.totalMxn));
       setReviewed(corrections);
       setInternalRegistered((next.internalDamage ?? []).length > 0);
+      setBaseColor(next.colors?.baseColor ?? '');
+      setPaintSystem(next.colors?.paintSystem ?? '');
       setDirty(false);
     },
   });
@@ -76,6 +80,7 @@ export function IntakePanel({ onRecorded }) {
         reviewToken: preview.reviewToken,
         intakeReviewed: true,
         internalDamage: { reviewed: true, registered: internalRegistered },
+        ...(baseColor ? { paintClass: { reviewed: true, baseColor, paintSystem: paintSystem || null } } : {}),
       });
     },
     onSuccess: async (next) => {
@@ -96,6 +101,8 @@ export function IntakePanel({ onRecorded }) {
       setTotal('');
       setReviewed(null);
       setInternalRegistered(false);
+      setBaseColor('');
+      setPaintSystem('');
       setDirty(false);
       setReceipt(next);
       queueMicrotask(() => quoteRef.current?.focus());
@@ -189,7 +196,7 @@ export function IntakePanel({ onRecorded }) {
           id="intake-text"
           ref={quoteRef}
           value={text}
-          onChange={(event) => { setText(event.target.value); setPreview(null); setReviewed(null); setInternalRegistered(false); }}
+          onChange={(event) => { setText(event.target.value); setPreview(null); setReviewed(null); setInternalRegistered(false); setBaseColor(''); setPaintSystem(''); }}
           rows={8}
           className={fieldClass}
           placeholder="Pega aquí el texto de la cotización"
@@ -294,6 +301,21 @@ export function IntakePanel({ onRecorded }) {
           {preview.colors?.exterior ? (
             <p className="mt-1 text-sm">Color exterior: {preview.colors.exterior} · {colorSourceLabel(preview.colors.exteriorSource)}</p>
           ) : null}
+          <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Color base">
+            {PAINT_BASE_OPTIONS.map((tone) => (
+              <button key={tone.id} type="button" aria-pressed={baseColor === tone.id} onClick={() => setBaseColor(tone.id)} className={`rounded-full border px-2 py-1 text-xs ${baseColor === tone.id ? 'border-sky-500' : 'border-gray-300 dark:border-gray-700'}`}>
+                {tone.label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Sistema de pintura">
+            <button type="button" aria-pressed={paintSystem === ''} onClick={() => setPaintSystem('')} className={`rounded-full border px-2 py-1 text-xs ${paintSystem === '' ? 'border-sky-500' : 'border-gray-300 dark:border-gray-700'}`}>No especificado</button>
+            {PAINT_SYSTEM_OPTIONS.map((system) => (
+              <button key={system.id} type="button" aria-pressed={paintSystem === system.id} onClick={() => setPaintSystem(system.id)} className={`rounded-full border px-2 py-1 text-xs ${paintSystem === system.id ? 'border-sky-500' : 'border-gray-300 dark:border-gray-700'}`}>
+                {system.label}
+              </button>
+            ))}
+          </div>
           {preview.colors?.requested ? <p className="mt-1 text-sm">Color solicitado: {preview.colors.requested}</p> : null}
           {preview.channel === 'cq' ? (
             <>

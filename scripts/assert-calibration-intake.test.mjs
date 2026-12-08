@@ -4,6 +4,7 @@ import test from 'node:test';
 import { colorSourceLabel, intakeClearsForm, intakeKeepsDraft, intakePhotoUrls, intakeResultLabel, intakeStatusLines, selectedDetailTab } from '../src/intakeView.js';
 
 const page = readFileSync(new URL('../src/CalibrationPage.jsx', import.meta.url), 'utf8');
+const view = readFileSync(new URL('../src/calibrationView.js', import.meta.url), 'utf8');
 const panel = readFileSync(new URL('../src/IntakePanel.jsx', import.meta.url), 'utf8');
 const api = readFileSync(new URL('../src/calibrationApi.js', import.meta.url), 'utf8');
 
@@ -85,7 +86,12 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /break-words/);
   assert.match(panel, /flex-wrap/);
   const unknownColor = page.slice(page.indexOf('function ColorBadge'), page.indexOf('function ColorTag'));
-  assert.match(unknownColor, /Color no determinado/);
+  assert.match(view, /Color no determinado/);
+  assert.match(view, /Acabado no especificado/);
+  assert.match(page, /function PaintClassPills/);
+  assert.match(page, /setOpen\(false\)/);
+  assert.match(page, /Cancelar/);
+  assert.match(page, /No especificado/);
   assert.doesNotMatch(unknownColor, /color\.provenance/);
   assert.doesNotMatch(unknownColor, /human_declaration/);
   assert.doesNotMatch(unknownColor, /visual_inference/);

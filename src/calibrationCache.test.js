@@ -34,6 +34,8 @@ import {
   colorPresentation,
   colorDisplay,
   internalDamagePresentation,
+  paintClassPresentation,
+  simulatePaintSurcharge,
   vehicleColorSuffix,
   paintBodyworkLabel,
   paintScopeLabel,
@@ -1061,4 +1063,27 @@ test('la advertencia de daños internos no se presenta como daño confirmado', (
   assert.equal(warning.label, 'Posibles daños internos');
   assert.equal(warning.note, 'Advertencia. No es un daño confirmado.');
   assert.deepEqual(warning.items.map((item) => item.label), ['Fascia delantera', 'Vehículo']);
+});
+
+test('el color base y el sistema de pintura no cambian el precio', () => {
+  const plain = paintClassPresentation({ exteriorColor: 'blanco', finish: null, contractVersion: 'color-v1' });
+  assert.equal(plain.baseLabel, 'Blanco');
+  assert.equal(plain.systemLabel, 'Acabado no especificado');
+  assert.equal(plain.showRate, false);
+  const pearl = paintClassPresentation({ literalColor: 'blanco perlado', baseColor: 'WHITE', paintSystem: 'PEARL_TRICOAT' });
+  assert.equal(pearl.baseLabel, 'Blanco perlado');
+  assert.equal(pearl.systemLabel, 'Perlado / Tricapa · +20%');
+  const lines = [
+    { treatment: 'paint', priceMxn: 1000, validation: 'human_confirmed' },
+    { treatment: 'repair_paint', priceMxn: 4500, validation: 'human_confirmed' },
+  ];
+  const before = lines.map((line) => line.priceMxn);
+  const simulated = simulatePaintSurcharge(lines, 'PEARL_TRICOAT');
+  assert.equal(simulated.baseMxn, 1000);
+  assert.equal(simulated.adjustedMxn, 1200);
+  assert.equal(simulated.replacesQuote, false);
+  assert.deepEqual(lines.map((line) => line.priceMxn), before);
+  const combined = simulatePaintSurcharge([{ treatment: 'repair_paint', priceMxn: 4500, validation: 'human_confirmed' }], 'SPECIAL_MATTE');
+  assert.equal(combined.message, 'Recargo no calculable sin desglose de pintura');
+  assert.equal(combined.adjustmentMxn, null);
 });

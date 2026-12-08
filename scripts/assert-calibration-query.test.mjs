@@ -8,6 +8,7 @@ test('la calibración queda protegida y fuera de la barra inferior', () => {
   const main = read('../src/main.jsx');
   const rail = read('../src/OmnichannelLeftRail.jsx');
   const page = read('../src/CalibrationPage.jsx');
+  const view = read('../src/calibrationView.js');
   const api = read('../src/calibrationApi.js');
   const bottom = rail.slice(rail.indexOf('lg:hidden'));
 
@@ -57,7 +58,9 @@ test('la calibración queda protegida y fuera de la barra inferior', () => {
   assert.match(page, /Validar severidades declaradas/);
   assert.match(page, /Corregir color/);
   assert.match(page, /Nuevo expediente/);
-  assert.match(page, /Color no determinado/);
+  assert.match(view, /Color no determinado/);
+  assert.match(view, /Acabado no especificado/);
+  assert.match(page, /paintClassPresentation/);
   assert.match(page, /colorDisplay/);
   assert.match(api, /\/api\/calibration\/color/);
   assert.match(api, /colorReviewed: true/);
@@ -67,7 +70,6 @@ test('la calibración queda protegida y fuera de la barra inferior', () => {
   assert.match(api, /summaryReviewed: true/);
   assert.match(api, /severity-declarations/);
   assert.match(api, /declarationsReviewed: true/);
-  const view = read('../src/calibrationView.js');
   assert.match(view, /human_declaration/);
   assert.match(view, /visual_inference/);
   assert.match(view, /color-v1/);

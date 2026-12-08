@@ -74,7 +74,7 @@ export async function confirmDeclaredSeverities({ subjectId, items }) {
   return res.json();
 }
 
-export async function confirmVehicleColor({ subjectId, exteriorColor, requestedColor, finish, paintCode }) {
+export async function confirmVehicleColor({ subjectId, exteriorColor, requestedColor, finish, paintCode, baseColor, paintSystem }) {
   const body = {
     subjectId,
     exteriorColor,
@@ -83,6 +83,8 @@ export async function confirmVehicleColor({ subjectId, exteriorColor, requestedC
   if (requestedColor) body.requestedColor = requestedColor;
   if (finish) body.finish = finish;
   if (paintCode) body.paintCode = paintCode;
+  if (baseColor) body.baseColor = baseColor;
+  if (paintSystem !== undefined) body.paintSystem = paintSystem;
   const res = await apiFetchOrigin('/api/calibration/color', {
     method: 'POST',
     body: JSON.stringify(body),
