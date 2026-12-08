@@ -116,22 +116,40 @@ const SEVERITY_LEVEL_NAMES = {
   fuerte: 'Fuerte',
 };
 
+export const SEVERITY_OPERATIONAL_LEVELS = [
+  ['leve', 'Leve'],
+  ['medio', 'Medio'],
+  ['fuerte', 'Fuerte'],
+];
+
+function severityNormalization(level) {
+  if (level === 'medio_leve') return 'Leve';
+  if (level === 'medio_fuerte') return 'Fuerte';
+  return null;
+}
+
+function presentSeverity(annotation, state) {
+  const view = { level: SEVERITY_LEVEL_NAMES[annotation.level] ?? 'Desconocido', state };
+  const normalization = severityNormalization(annotation.level);
+  return normalization ? { ...view, normalization } : view;
+}
+
 export function severityPresentation(annotation) {
   if (!annotation) return { level: 'Sin clasificación', state: null };
   if (annotation.status === 'validated' && annotation.provenance === 'authenticated_owner') {
-    return { level: SEVERITY_LEVEL_NAMES[annotation.level] ?? 'Desconocido', state: 'Validado' };
+    return presentSeverity(annotation, 'Validado');
   }
   if (annotation.status === 'validated' && annotation.authorization === 'authorized_intake' && annotation.provenance === 'human_declaration') {
-    return { level: SEVERITY_LEVEL_NAMES[annotation.level] ?? 'Desconocido', state: 'Verificado en origen' };
+    return presentSeverity(annotation, 'Verificado en origen');
   }
   if (annotation.status === 'unknown' && annotation.provenance === 'insufficient_evidence') {
     return { level: 'Desconocido', state: null };
   }
   if (annotation.status === 'proposed' && annotation.provenance === 'human_declaration' && annotation.inferenceMethod == null) {
-    return { level: SEVERITY_LEVEL_NAMES[annotation.level] ?? 'Desconocido', state: 'Pendiente de validación' };
+    return presentSeverity(annotation, 'Pendiente de validación');
   }
   if (annotation.status === 'proposed' && annotation.provenance === 'visual_inference' && annotation.inferenceMethod === 'visual_assessment') {
-    return { level: SEVERITY_LEVEL_NAMES[annotation.level] ?? 'Desconocido', state: 'Propuesta IA' };
+    return presentSeverity(annotation, 'Propuesta IA');
   }
   return { level: 'Sin clasificación', state: null };
 }
@@ -653,6 +671,7 @@ export function presentedAmountLabel(line, mode) {
 const SYSTEM_DISCREPANCY = 'Posible discrepancia visual: la fotografía parece mostrar el lado contrario de la pieza declarada. Procedencia: visual_inference. No es un hecho confirmado.';
 const SYSTEM_VISUAL = 'Advertencia visual no aplicada: la inferencia no sustituye la severidad declarada. Procedencia: visual_inference.';
 const SYSTEM_CLARIFICATION = 'La severidad escrita no es un nivel explícito de severity-v1 y queda sin clasificación.';
+const SYSTEM_CLARIFICATION_V2 = 'La severidad escrita no es un nivel explícito de severity-v2 y queda sin clasificación.';
 const HUMAN_QUOTE = /^la cotizacion (?:declara|describe)\b/;
 const HUMAN_OPERATOR = /^autofix indica\b/;
 const PHOTO_SOURCE = /\b(?:las fotografias muestran|la fotografia muestra)\b/;
@@ -705,7 +724,7 @@ function classifyObservation(text, lines) {
   if (folded === foldText(SYSTEM_VISUAL)) {
     return { kind: 'visual', correspondence: false, note: 'No es un hecho confirmado' };
   }
-  if (folded === foldText(SYSTEM_CLARIFICATION)) {
+  if (folded === foldText(SYSTEM_CLARIFICATION) || folded === foldText(SYSTEM_CLARIFICATION_V2)) {
     return { kind: 'review', correspondence: false, note: 'Dato incompleto · Procedencia no determinada' };
   }
   const human = HUMAN_QUOTE.test(folded) || HUMAN_OPERATOR.test(folded);

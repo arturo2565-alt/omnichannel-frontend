@@ -111,7 +111,15 @@ test('la calibración queda protegida y fuera de la barra inferior', () => {
   assert.match(page, /Severidad/);
   assert.match(view, /Validado/);
   assert.match(view, /Desconocido/);
-  assert.match(page, /severity-v1/);
+  assert.match(view, /Medio-leve/);
+  assert.match(view, /Medio-fuerte/);
+  assert.match(view, /severity-v1/);
+  assert.match(view, /SEVERITY_OPERATIONAL_LEVELS/);
+  assert.match(page, /SEVERITY_OPERATIONAL_LEVELS/);
+  assert.match(page, /Normalización:/);
+  assert.match(page, /No es una nueva validación/);
+  assert.doesNotMatch(page, /medio_leve/);
+  assert.doesNotMatch(page, /medio_fuerte/);
   assert.match(page, /severityZone/);
   assert.match(page, /Nivel de daño/);
   assert.match(page, /min-\[390px\]:flex-row/);

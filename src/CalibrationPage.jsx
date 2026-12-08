@@ -39,6 +39,7 @@ import {
   zoneIntervention,
   retryDeclarations,
   severityChangeRequested,
+  SEVERITY_OPERATIONAL_LEVELS,
   severityLevelLabel,
   severityHistoryRows,
   severityPresentation,
@@ -80,14 +81,7 @@ const PAINT_CATEGORIES = [
   ['exterior_with_interiors', 'Repintado exterior con interiores'],
   ['color_change_full', 'Cambio de color — exterior e interiores'],
 ];
-const SEVERITY_SCALE = 'severity-v1';
-const SEVERITY_LEVELS = [
-  ['leve', 'Leve'],
-  ['medio_leve', 'Medio-leve'],
-  ['medio', 'Medio'],
-  ['medio_fuerte', 'Medio-fuerte'],
-  ['fuerte', 'Fuerte'],
-];
+const SEVERITY_LEVELS = SEVERITY_OPERATIONAL_LEVELS;
 
 function historyText(row) {
   return [row.lineId, row.level, row.state, row.when].filter(Boolean).join(' · ');
@@ -1122,6 +1116,9 @@ function SeverityNote({ subjectId, lineIds, annotation, compact = false, onZoneR
           <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Severidad</p>
           <p className="mt-0.5 text-sm font-semibold text-gray-900 dark:text-gray-100">{headline.level}</p>
           {headline.state ? <p className="text-xs text-gray-500 dark:text-gray-400">{headline.state}</p> : null}
+          {headline.normalization ? (
+            <p className="text-xs text-gray-500 dark:text-gray-400">Normalización: {headline.normalization}. No es una nueva validación.</p>
+          ) : null}
         </div>
         {verified && !editing && !compact && subjectId ? (
           <button

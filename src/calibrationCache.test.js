@@ -240,6 +240,17 @@ test('la severidad validada se distingue de la propuesta y el historial no inven
   assert.deepEqual(proposal, { level: 'Fuerte', state: 'Propuesta IA' });
   assert.deepEqual(severityPresentation({
     status: 'validated',
+    provenance: 'authenticated_owner',
+    level: 'medio_leve',
+  }), { level: 'Medio-leve', state: 'Validado', normalization: 'Leve' });
+  assert.deepEqual(severityPresentation({
+    status: 'validated',
+    provenance: 'human_declaration',
+    authorization: 'authorized_intake',
+    level: 'medio_fuerte',
+  }), { level: 'Medio-fuerte', state: 'Verificado en origen', normalization: 'Fuerte' });
+  assert.deepEqual(severityPresentation({
+    status: 'validated',
     provenance: 'human_declaration',
     authorization: 'authorized_intake',
     level: 'leve',
