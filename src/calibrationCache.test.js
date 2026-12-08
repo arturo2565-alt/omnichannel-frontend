@@ -301,7 +301,14 @@ test('la severidad validada se distingue de la propuesta y el historial no inven
   assert.equal(rows[0].lineId, 'L03');
   assert.equal(rows[0].level, 'Desconocido');
   assert.equal(rows[0].state, null);
+  assert.equal(rows[0].normalization, null);
   assert.equal(rows[1].lineId, 'L04');
+  const historical = severityHistoryRows([
+    { annotationId: 'SV-000003', lineId: 'L05', level: 'medio_fuerte', status: 'validated', provenance: 'human_declaration', authorization: 'authorized_intake' },
+  ]);
+  assert.equal(historical[0].level, 'Medio-fuerte');
+  assert.equal(historical[0].normalization, 'Fuerte');
+  assert.equal(historical[0].state, 'Verificado en origen');
   assert.equal(rows[1].state, 'Propuesta IA');
 });
 

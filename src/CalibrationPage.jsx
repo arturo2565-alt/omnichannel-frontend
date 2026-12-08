@@ -84,7 +84,13 @@ const PAINT_CATEGORIES = [
 const SEVERITY_LEVELS = SEVERITY_OPERATIONAL_LEVELS;
 
 function historyText(row) {
-  return [row.lineId, row.level, row.state, row.when].filter(Boolean).join(' · ');
+  return [
+    row.lineId,
+    row.level,
+    row.normalization ? `Normalización: ${row.normalization}` : '',
+    row.state,
+    row.when,
+  ].filter(Boolean).join(' · ');
 }
 
 const ARCHIVE = {

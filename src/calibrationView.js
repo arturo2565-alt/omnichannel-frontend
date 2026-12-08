@@ -501,6 +501,7 @@ export function severityHistoryRows(entries = []) {
       key,
       lineId: item.lineId ?? null,
       level: presentation.level,
+      normalization: presentation.normalization ?? null,
       state: presentation.state,
       when,
     });
