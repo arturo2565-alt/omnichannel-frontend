@@ -41,6 +41,7 @@ export function IntakePanel({ onRecorded }) {
   const [lines, setLines] = useState([]);
   const [total, setTotal] = useState('');
   const [reviewed, setReviewed] = useState(null);
+  const [internalRegistered, setInternalRegistered] = useState(false);
   const prepare = useMutation({
     mutationFn: async () => {
       const photos = await Promise.all(attachments.items.map((item) => readPhoto(item.file)));
@@ -61,6 +62,7 @@ export function IntakePanel({ onRecorded }) {
       setLines(next.lines ?? []);
       setTotal(next.totalMxn == null ? '' : String(next.totalMxn));
       setReviewed(corrections);
+      setInternalRegistered((next.internalDamage ?? []).length > 0);
       setDirty(false);
     },
   });
@@ -73,6 +75,7 @@ export function IntakePanel({ onRecorded }) {
         ...(reviewed ? { corrections: reviewed } : {}),
         reviewToken: preview.reviewToken,
         intakeReviewed: true,
+        internalDamage: { reviewed: true, registered: internalRegistered },
       });
     },
     onSuccess: async (next) => {
@@ -92,6 +95,7 @@ export function IntakePanel({ onRecorded }) {
       setLines([]);
       setTotal('');
       setReviewed(null);
+      setInternalRegistered(false);
       setDirty(false);
       setReceipt(next);
       queueMicrotask(() => quoteRef.current?.focus());
@@ -185,7 +189,7 @@ export function IntakePanel({ onRecorded }) {
           id="intake-text"
           ref={quoteRef}
           value={text}
-          onChange={(event) => { setText(event.target.value); setPreview(null); setReviewed(null); }}
+          onChange={(event) => { setText(event.target.value); setPreview(null); setReviewed(null); setInternalRegistered(false); }}
           rows={8}
           className={fieldClass}
           placeholder="Pega aquí el texto de la cotización"
@@ -307,6 +311,30 @@ export function IntakePanel({ onRecorded }) {
               {preview.conditions.map((item) => <li key={item}>{item}</li>)}
             </ul>
           ) : null}
+          <div className="mt-3 rounded-xl border border-gray-200 p-3 dark:border-gray-800">
+            <label className="flex items-start gap-2 text-sm text-gray-800 dark:text-gray-100" htmlFor="internal-damage">
+              <input
+                id="internal-damage"
+                type="checkbox"
+                className="mt-1"
+                checked={internalRegistered}
+                onChange={(event) => setInternalRegistered(event.target.checked)}
+              />
+              <span>Posibles daños internos</span>
+            </label>
+            <p className="mt-1 text-xs text-gray-500">
+              {internalRegistered ? 'Advertencia. No es un daño confirmado.' : 'No especificado'}
+            </p>
+            {(preview.internalDamage ?? []).length > 0 ? (
+              <ul className="mt-2 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                {preview.internalDamage.map((item) => (
+                  <li key={`${item.scope}-${item.part ?? 'vehiculo'}`}>
+                    Declaración humana · {item.scope === 'part' && item.part ? item.part : 'Vehículo'}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
           <h3 className="mt-3 text-sm font-medium">Resumen financiero</h3>
           <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
             {groupWorkZones(lines).flatMap((zone) => {

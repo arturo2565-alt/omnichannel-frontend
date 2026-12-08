@@ -29,6 +29,15 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /aria-busy=\{busy\}/);
   assert.match(panel, /Vista previa de fotografías/);
   assert.match(panel, /Resumen financiero/);
+  assert.match(panel, /htmlFor="internal-damage"/);
+  assert.match(panel, /Posibles daños internos/);
+  assert.match(panel, /Advertencia\. No es un daño confirmado\./);
+  assert.match(panel, /No especificado/);
+  assert.equal(panel.includes('Sin daños internos'), false);
+  assert.match(panel, /internalDamage: \{ reviewed: true, registered: internalRegistered \}/);
+  assert.match(api, /\/api\/calibration\/internal-damage/);
+  assert.match(page, /function InternalDamageReview/);
+  assert.match(page, /confirmInternalDamage/);
   assert.match(panel, /line\.scope/);
   assert.match(panel, /Desconocido/);
   assert.match(panel, /Normalización pendiente/);

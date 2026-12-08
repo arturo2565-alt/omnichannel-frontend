@@ -181,6 +181,15 @@ export async function correctPaintScope(body) {
   return res.json();
 }
 
+export async function confirmInternalDamage({ subjectId, registered }) {
+  const res = await apiFetchOrigin('/api/calibration/internal-damage', {
+    method: 'POST',
+    body: JSON.stringify({ subjectId, warningReviewed: true, registered }),
+  });
+  if (!res.ok) throw httpError(res.status);
+  return res.json();
+}
+
 export async function prepareCalibrationIntake(body) {
   const res = await apiFetchOrigin('/api/calibration/intake/prepare', {
     method: 'POST',

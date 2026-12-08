@@ -33,6 +33,7 @@ import {
   severityVisibleHistory,
   colorPresentation,
   colorDisplay,
+  internalDamagePresentation,
   vehicleColorSuffix,
   paintBodyworkLabel,
   paintScopeLabel,
@@ -1042,4 +1043,22 @@ test('una refacción y su montaje son dos precios de una sola zona', () => {
   assert.equal(joined[0].quotedMxn, 4500);
   assert.equal(joined[1].quotedMxn, 4000);
   assert.equal(zoneIntervention([{ treatment: 'replace', priceMxn: 900 }]), null);
+});
+
+test('la advertencia de daños internos no se presenta como daño confirmado', () => {
+  assert.deepEqual(internalDamagePresentation(null), {
+    label: 'No especificado',
+    warning: false,
+    note: null,
+    items: [],
+  });
+  assert.equal(JSON.stringify(internalDamagePresentation(null)).includes('Sin daños internos'), false);
+  const warning = internalDamagePresentation({
+    state: 'registered',
+    warning: true,
+    items: [{ scope: 'part', part: 'Fascia delantera' }, { scope: 'vehicle', part: null }],
+  });
+  assert.equal(warning.label, 'Posibles daños internos');
+  assert.equal(warning.note, 'Advertencia. No es un daño confirmado.');
+  assert.deepEqual(warning.items.map((item) => item.label), ['Fascia delantera', 'Vehículo']);
 });

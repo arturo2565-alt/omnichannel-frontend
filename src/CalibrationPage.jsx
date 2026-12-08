@@ -11,6 +11,7 @@ import {
   confirmVehicleColor,
   correctPaintScope,
   confirmEvidenceArchive,
+  confirmInternalDamage,
   fetchCalibrationDocument,
   holdEvidenceOrigin,
   holdEvidencePreview,
@@ -46,6 +47,7 @@ import {
   severityEditorOpen,
   severityVerified,
   colorDisplay,
+  internalDamagePresentation,
   paintBodyworkLabel,
   paintScopeClassified,
   paintScopeLabel,
@@ -564,6 +566,7 @@ export function VisualDetail({ record }) {
           <Integrity value={record.integrity} />
         </div>
         <ColorCorrection subjectId={record.id} />
+        <InternalDamageReview subjectId={record.id} note={record.internalDamage} />
       </header>
       <WorkBoard lines={record.lines} documentTotal={record.quotedTotalMxn} subjectId={record.id} intervention={record.intervention} />
       <ObservationBoard observations={record.observations} lines={record.lines} />
@@ -998,6 +1001,7 @@ export function RepairDetail({ record }) {
           <MetaChip>{active?.revision ? `Revisión ${active.revision}` : 'Sin revisión'}</MetaChip>
         </div>
         {quoteId ? <ColorCorrection subjectId={quoteId} /> : null}
+        {quoteId ? <InternalDamageReview subjectId={quoteId} note={(active ?? record).internalDamage} /> : null}
       </header>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <article className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 dark:border-gray-800 dark:bg-gray-950/50">
@@ -1705,6 +1709,45 @@ export function VehicleIdentity({ record, heading = false }) {
         {name || (heading ? (record?.id || 'Vehículo incompleto') : 'Vehículo incompleto')}
       </Tag>
       <ColorBadge annotation={record?.colorAnnotation} />
+    </div>
+  );
+}
+
+function InternalDamageReview({ subjectId, note }) {
+  const client = useQueryClient();
+  const view = internalDamagePresentation(note);
+  const [checked, setChecked] = useState(view.warning);
+  useEffect(() => { setChecked(view.warning); }, [subjectId, view.warning]);
+  const save = useMutation({
+    mutationFn: (registered) => confirmInternalDamage({ subjectId, registered }),
+    onSuccess: async () => {
+      await client.invalidateQueries({
+        predicate: (query) => Array.isArray(query.queryKey) && query.queryKey.includes('calibration') && query.queryKey.includes('detail'),
+      });
+    },
+  });
+  return (
+    <div className="mt-3">
+      <label className="flex items-start gap-2 text-sm text-gray-800 dark:text-gray-100" htmlFor={`internal-damage-${subjectId}`}>
+        <input
+          id={`internal-damage-${subjectId}`}
+          type="checkbox"
+          className="mt-1"
+          checked={checked}
+          onChange={(event) => {
+            setChecked(event.target.checked);
+            save.mutate(event.target.checked);
+          }}
+        />
+        <span>Posibles daños internos</span>
+      </label>
+      <p className="mt-1 text-xs text-gray-500">{view.warning ? view.note : view.label}</p>
+      {view.items.length > 0 ? (
+        <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+          {view.items.map((item) => <li key={`${item.scope}-${item.label}`}>{item.label}</li>)}
+        </ul>
+      ) : null}
+      {save.isError ? <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">La advertencia no se registró.</p> : null}
     </div>
   );
 }

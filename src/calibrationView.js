@@ -176,6 +176,23 @@ export function severityPresentation(annotation) {
   return { level: 'Sin clasificación', state: null };
 }
 
+export function internalDamagePresentation(note) {
+  const registered = note?.state === 'registered' && note?.warning === true && Array.isArray(note.items) && note.items.length > 0;
+  if (!registered) {
+    return { label: 'No especificado', warning: false, note: null, items: [] };
+  }
+  return {
+    label: 'Posibles daños internos',
+    warning: true,
+    note: 'Advertencia. No es un daño confirmado.',
+    items: note.items.map((item) => ({
+      scope: item.scope,
+      part: item.part ?? null,
+      label: item.scope === 'part' && item.part ? item.part : 'Vehículo',
+    })),
+  };
+}
+
 export function severityLevelLabel(level) {
   const operational = operationalSeverityLevel(level);
   return operational ? OPERATIONAL_NAMES[operational] : 'Desconocido';
