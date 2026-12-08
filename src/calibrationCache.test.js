@@ -28,7 +28,9 @@ import {
   retryDeclarations,
   severityChangeRequested,
   severityHistoryRows,
+  severityLevelLabel,
   severityPresentation,
+  severityVisibleHistory,
   colorPresentation,
   colorDisplay,
   vehicleColorSuffix,
@@ -242,13 +244,44 @@ test('la severidad validada se distingue de la propuesta y el historial no inven
     status: 'validated',
     provenance: 'authenticated_owner',
     level: 'medio_leve',
-  }), { level: 'Medio-leve', state: 'Validado', normalization: 'Leve' });
+    scaleVersion: 'severity-v1',
+    effectiveSeverityV2: 'leve',
+  }), { level: 'Leve', state: null });
   assert.deepEqual(severityPresentation({
     status: 'validated',
     provenance: 'human_declaration',
     authorization: 'authorized_intake',
     level: 'medio_fuerte',
-  }), { level: 'Medio-fuerte', state: 'Verificado en origen', normalization: 'Fuerte' });
+    scaleVersion: 'severity-v1',
+    effectiveSeverityV2: 'fuerte',
+  }), { level: 'Fuerte', state: null });
+  assert.equal(severityLevelLabel('medio_leve'), 'Leve');
+  assert.equal(severityLevelLabel('medio'), 'Medio');
+  assert.equal(severityLevelLabel('medio_fuerte'), 'Fuerte');
+  const archived = severityVisibleHistory({
+    annotationId: 'SV-000045',
+    lineId: 'L2',
+    level: 'medio_leve',
+    scaleVersion: 'severity-v1',
+    status: 'validated',
+    provenance: 'human_declaration',
+    authorization: 'authorized_intake',
+    effectiveSeverityV2: 'leve',
+    history: [],
+  });
+  assert.equal(archived.length, 1);
+  assert.equal(archived[0].level, 'Medio-leve');
+  assert.equal(archived[0].scaleVersion, 'severity-v1');
+  assert.equal(archived[0].provenanceLabel, 'Declaración humana');
+  assert.equal(archived[0].state, 'Verificado en origen');
+  assert.equal(archived[0].normalization, 'Leve');
+  assert.deepEqual(severityVisibleHistory({
+    level: 'fuerte',
+    scaleVersion: 'severity-v2',
+    status: 'validated',
+    provenance: 'authenticated_owner',
+    history: [],
+  }), []);
   assert.deepEqual(severityPresentation({
     status: 'validated',
     provenance: 'human_declaration',
@@ -309,6 +342,7 @@ test('la severidad validada se distingue de la propuesta y el historial no inven
   assert.equal(historical[0].level, 'Medio-fuerte');
   assert.equal(historical[0].normalization, 'Fuerte');
   assert.equal(historical[0].state, 'Verificado en origen');
+  assert.equal(historical[0].provenanceLabel, 'Declaración humana');
   assert.equal(rows[1].state, 'Propuesta IA');
 });
 

@@ -122,16 +122,38 @@ export const SEVERITY_OPERATIONAL_LEVELS = [
   ['fuerte', 'Fuerte'],
 ];
 
-function severityNormalization(level) {
-  if (level === 'medio_leve') return 'Leve';
-  if (level === 'medio_fuerte') return 'Fuerte';
+const OPERATIONAL_NAMES = {
+  leve: 'Leve',
+  medio: 'Medio',
+  fuerte: 'Fuerte',
+};
+
+const PROVENANCE_LABELS = {
+  human_declaration: 'Declaración humana',
+  authenticated_owner: 'Validación del propietario',
+  visual_inference: 'Inferencia visual',
+  insufficient_evidence: 'Evidencia insuficiente',
+};
+
+export function operationalSeverityLevel(level) {
+  if (level === 'leve' || level === 'medio_leve') return 'leve';
+  if (level === 'medio') return 'medio';
+  if (level === 'medio_fuerte' || level === 'fuerte') return 'fuerte';
   return null;
 }
 
+function severityNormalization(level) {
+  const operational = operationalSeverityLevel(level);
+  if (!operational || operational === level) return null;
+  return OPERATIONAL_NAMES[operational];
+}
+
 function presentSeverity(annotation, state) {
-  const view = { level: SEVERITY_LEVEL_NAMES[annotation.level] ?? 'Desconocido', state };
-  const normalization = severityNormalization(annotation.level);
-  return normalization ? { ...view, normalization } : view;
+  const source = annotation.effectiveSeverityV2 ?? annotation.normalizedLevel ?? annotation.level;
+  const operational = operationalSeverityLevel(source);
+  const level = operational ? OPERATIONAL_NAMES[operational] : 'Desconocido';
+  if (severityNormalization(annotation.level)) return { level, state: null };
+  return { level, state };
 }
 
 export function severityPresentation(annotation) {
@@ -155,7 +177,20 @@ export function severityPresentation(annotation) {
 }
 
 export function severityLevelLabel(level) {
+  const operational = operationalSeverityLevel(level);
+  return operational ? OPERATIONAL_NAMES[operational] : 'Desconocido';
+}
+
+function declaredSeverityLabel(level) {
   return SEVERITY_LEVEL_NAMES[level] ?? 'Desconocido';
+}
+
+function historyState(item) {
+  if (item.status === 'validated' && item.provenance === 'authenticated_owner') return 'Validado';
+  if (item.status === 'validated' && item.authorization === 'authorized_intake' && item.provenance === 'human_declaration') return 'Verificado en origen';
+  if (item.status === 'proposed' && item.provenance === 'human_declaration' && item.inferenceMethod == null) return 'Pendiente de validación';
+  if (item.status === 'proposed' && item.provenance === 'visual_inference' && item.inferenceMethod === 'visual_assessment') return 'Propuesta IA';
+  return null;
 }
 
 const VIABILITY_LABELS = {
@@ -495,18 +530,29 @@ export function severityHistoryRows(entries = []) {
       : [item.lineId, item.level, item.status, item.provenance].join('|');
     if (seen.has(key)) continue;
     seen.add(key);
-    const presentation = severityPresentation(item);
     const when = typeof item.recordedAt === 'string' && item.recordedAt.trim() ? item.recordedAt.trim() : null;
+    const unknown = item.level == null && item.status === 'unknown';
     rows.push({
       key,
       lineId: item.lineId ?? null,
-      level: presentation.level,
-      normalization: presentation.normalization ?? null,
-      state: presentation.state,
+      level: unknown ? 'Desconocido' : declaredSeverityLabel(item.level),
+      scaleVersion: item.scaleVersion ?? null,
+      provenanceLabel: PROVENANCE_LABELS[item.provenance] ?? null,
+      normalization: severityNormalization(item.level),
+      state: historyState(item),
       when,
     });
   }
   return rows;
+}
+
+export function severityVisibleHistory(annotation) {
+  const prior = severityHistoryRows(annotation?.history);
+  const keepCurrent = annotation?.scaleVersion === 'severity-v1'
+    || annotation?.level === 'medio_leve'
+    || annotation?.level === 'medio_fuerte';
+  if (!keepCurrent) return prior;
+  return [...severityHistoryRows([annotation]), ...prior];
 }
 
 export async function confirmZoneLines(lineIds, confirm) {

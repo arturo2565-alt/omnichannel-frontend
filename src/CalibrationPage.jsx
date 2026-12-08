@@ -41,7 +41,7 @@ import {
   severityChangeRequested,
   SEVERITY_OPERATIONAL_LEVELS,
   severityLevelLabel,
-  severityHistoryRows,
+  severityVisibleHistory,
   severityPresentation,
   severityEditorOpen,
   severityVerified,
@@ -84,11 +84,14 @@ const PAINT_CATEGORIES = [
 const SEVERITY_LEVELS = SEVERITY_OPERATIONAL_LEVELS;
 
 function historyText(row) {
+  const declared = row.level && row.level !== 'Desconocido' ? `Declarada: ${row.level}` : row.level;
   return [
     row.lineId,
-    row.level,
-    row.normalization ? `Normalización: ${row.normalization}` : '',
+    declared,
+    row.scaleVersion,
+    row.provenanceLabel,
     row.state,
+    row.normalization ? `Normalización: ${row.normalization}. No es una nueva validación.` : '',
     row.when,
   ].filter(Boolean).join(' · ');
 }
@@ -1091,7 +1094,7 @@ function SeverityNote({ subjectId, lineIds, annotation, compact = false, onZoneR
   const [historyOpen, setHistoryOpen] = useState(false);
   const [level, setLevel] = useState('');
   const headline = severityPresentation(annotation);
-  const history = severityHistoryRows(annotation?.history);
+  const history = severityVisibleHistory(annotation);
   const showEditor = severityEditorOpen({
     annotation,
     compact,
@@ -1122,9 +1125,6 @@ function SeverityNote({ subjectId, lineIds, annotation, compact = false, onZoneR
           <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Severidad</p>
           <p className="mt-0.5 text-sm font-semibold text-gray-900 dark:text-gray-100">{headline.level}</p>
           {headline.state ? <p className="text-xs text-gray-500 dark:text-gray-400">{headline.state}</p> : null}
-          {headline.normalization ? (
-            <p className="text-xs text-gray-500 dark:text-gray-400">Normalización: {headline.normalization}. No es una nueva validación.</p>
-          ) : null}
         </div>
         {verified && !editing && !compact && subjectId ? (
           <button
