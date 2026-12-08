@@ -1070,6 +1070,16 @@ test('el color base y el sistema de pintura no cambian el precio', () => {
   assert.equal(plain.baseLabel, 'Blanco');
   assert.equal(plain.systemLabel, 'Acabado no especificado');
   assert.equal(plain.showRate, false);
+  const standard = paintClassPresentation({ literalColor: 'rojo', baseColor: 'RED', paintSystem: 'STANDARD' });
+  assert.equal(standard.systemLabel, 'Bicapa / Estándar · +0%');
+  assert.equal(standard.showRate, true);
+  const bicapa = paintClassPresentation({ exteriorColor: 'blanco', finish: 'bicapa', contractVersion: 'color-v1' });
+  assert.equal(bicapa.baseLabel, 'Blanco');
+  assert.equal(bicapa.systemLabel, 'Bicapa / Estándar · +0%');
+  const pearlWord = paintClassPresentation({ literalColor: 'blanco perlado', finish: 'perlado', contractVersion: 'color-v1' });
+  assert.equal(pearlWord.baseLabel, 'Blanco perlado');
+  assert.equal(pearlWord.systemLabel, 'Acabado no especificado');
+  assert.equal(pearlWord.showRate, false);
   const pearl = paintClassPresentation({ literalColor: 'blanco perlado', baseColor: 'WHITE', paintSystem: 'PEARL_TRICOAT' });
   assert.equal(pearl.baseLabel, 'Blanco perlado');
   assert.equal(pearl.systemLabel, 'Perlado / Tricapa · +20%');

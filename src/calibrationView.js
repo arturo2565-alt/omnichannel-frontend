@@ -403,7 +403,7 @@ export const PAINT_BASE_OPTIONS = [
 ];
 
 export const PAINT_SYSTEM_OPTIONS = [
-  { id: 'STANDARD', label: 'Sólido / Metálico', pill: 'Estándar · +0%', rate: 0 },
+  { id: 'STANDARD', label: 'Bicapa / Estándar', pill: 'Bicapa / Estándar · +0%', rate: 0 },
   { id: 'PEARL_TRICOAT', label: 'Perlado / Tricapa', pill: 'Perlado / Tricapa · +20%', rate: 0.2 },
   { id: 'SPECIAL_MATTE', label: 'Mate / Especial', pill: 'Mate / Especial · +25%', rate: 0.25 },
 ];
@@ -485,8 +485,8 @@ function baseFromLiteral(literal) {
 function systemFromFinish(finish) {
   const token = String(finish ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es-MX');
   if (!token) return null;
-  if (token === 'mate') return 'SPECIAL_MATTE';
-  if (token === 'tricapa' || token === 'perlado') return 'PEARL_TRICOAT';
+  if (token === 'mate' || token === 'satinado') return 'SPECIAL_MATTE';
+  if (token === 'tricapa') return 'PEARL_TRICOAT';
   if (['metalico', 'metalizado', 'solido', 'brillante', 'bicapa'].includes(token)) return 'STANDARD';
   return null;
 }
