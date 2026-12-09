@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { prepareCalibrationIntake, registerCalibrationIntake } from './calibrationApi.js';
-import { INTAKE_CHANNEL, colorSourceLabel, intakeClearsForm, intakePhotoUrls, intakeResultLabel, intakeStatusLines } from './intakeView.js';
+import { INTAKE_CHANNEL, colorSourceLabel, intakeClearsForm, intakePhotoUrls, intakeResultLabel, intakeShowsPriorReceipt, intakeStatusLines } from './intakeView.js';
 import { PAINT_BASE_OPTIONS, PAINT_SYSTEM_OPTIONS, breakdownLabel, groupWorkZones, paintBodyworkLabel, paintScopeLabel, priceBasisLabel, replacementConditionLabel, severityLevelLabel, viabilityLabel, workLabel, zoneIntervention } from './calibrationView.js';
 import {
   describeIncoming,
@@ -61,6 +61,7 @@ export function IntakePanel({ onRecorded }) {
     },
     onSuccess: ({ next, corrections }) => {
       setPreview(next);
+      setReceipt(null);
       setLines(next.lines ?? []);
       setTotal(next.totalMxn == null ? '' : String(next.totalMxn));
       setReviewed(corrections);
@@ -196,7 +197,7 @@ export function IntakePanel({ onRecorded }) {
           id="intake-text"
           ref={quoteRef}
           value={text}
-          onChange={(event) => { setText(event.target.value); setPreview(null); setReviewed(null); setInternalRegistered(false); setBaseColor(''); setPaintSystem(''); }}
+          onChange={(event) => { setText(event.target.value); setPreview(null); setReceipt(null); setReviewed(null); setInternalRegistered(false); setBaseColor(''); setPaintSystem(''); }}
           rows={8}
           className={fieldClass}
           placeholder="Pega aquí el texto de la cotización"
@@ -275,7 +276,7 @@ export function IntakePanel({ onRecorded }) {
           {register.isPending ? 'Registrando expediente…' : 'Revisar y registrar'}
         </button>
       </div>
-      {receipt?.recordId ? (
+      {intakeShowsPriorReceipt(preview) && receipt?.recordId ? (
         <div className="mt-3 break-words rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" role="status">
           <p>{intakeStatusLines(receipt).join(' · ')}</p>
           <button
@@ -328,6 +329,24 @@ export function IntakePanel({ onRecorded }) {
               {preview.notes.map((note) => <li key={note}>{note}</li>)}
             </ul>
           ) : null}
+          {preview.semantic?.inferences?.map((item) => (
+            <p key={item.value} className="mt-2 text-sm">Inferencia no confirmada: {item.value}. No es una marca declarada.</p>
+          ))}
+          {preview.semantic?.ambiguities?.length ? (
+            <div className="mt-2">
+              <p className="text-sm font-medium">Pendiente de revisión</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-gray-600 dark:text-gray-300">
+                {preview.semantic.ambiguities.map((item) => <li key={item}>{item}</li>)}
+              </ul>
+            </div>
+          ) : null}
+          {preview.semantic?.mode === 'evaluate' ? (
+            <p className="mt-2 text-sm text-gray-500">
+              La lectura semántica está en evaluación y no entra al expediente.
+              {preview.semantic.comparison ? ` Identifica ${preview.semantic.comparison.semanticLines} partidas; la lectura actual identifica ${preview.semantic.comparison.deterministicLines}.` : ''}
+            </p>
+          ) : null}
+          {preview.semantic?.mode === 'recovered' ? <p className="mt-2 text-sm text-gray-500">{preview.semantic.notes[0]}</p> : null}
           {preview.conditions?.length ? (
             <ul className="mt-2 space-y-1 text-sm text-gray-600 dark:text-gray-300">
               {preview.conditions.map((item) => <li key={item}>{item}</li>)}

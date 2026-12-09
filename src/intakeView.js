@@ -68,6 +68,10 @@ export function intakeClearsForm(preview) {
     && (preview.disposition === 'registrado' || preview.disposition === 'ya_existe' || preview.disposition === 'enriquecimiento_pendiente');
 }
 
+export function intakeShowsPriorReceipt(preview) {
+  return !preview;
+}
+
 export function intakePhotoUrls(items) {
   return (items ?? []).map((item) => item?.url).filter(Boolean);
 }

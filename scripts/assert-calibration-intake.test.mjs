@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { colorSourceLabel, intakeClearsForm, intakeKeepsDraft, intakePhotoUrls, intakeResultLabel, intakeStatusLines, selectedDetailTab } from '../src/intakeView.js';
+import { colorSourceLabel, intakeClearsForm, intakeKeepsDraft, intakePhotoUrls, intakeResultLabel, intakeShowsPriorReceipt, intakeStatusLines, selectedDetailTab } from '../src/intakeView.js';
 
 const page = readFileSync(new URL('../src/CalibrationPage.jsx', import.meta.url), 'utf8');
 const view = readFileSync(new URL('../src/calibrationView.js', import.meta.url), 'utf8');
@@ -81,7 +81,14 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /intakeClearsForm/);
   assert.match(panel, /intakePhotoUrls/);
   assert.match(panel, /registerLock/);
-  assert.match(panel, /Abrir \{receipt\.recordId\}/);
+  assert.match(panel, /intakeShowsPriorReceipt\(preview\)/);
+  assert.match(panel, /setReceipt\(null\)/);
+  assert.match(panel, /Inferencia no confirmada/);
+  assert.match(panel, /Pendiente de revisión/);
+  assert.match(panel, /no entra al expediente/);
+  assert.equal(panel.includes('JSON.stringify(preview.semantic)'), false);
+  assert.equal(intakeShowsPriorReceipt(null), true);
+  assert.equal(intakeShowsPriorReceipt({ disposition: 'requiere_correccion' }), false);
   assert.match(panel, /ref=\{quoteRef\}/);
   assert.match(panel, /break-words/);
   assert.match(panel, /flex-wrap/);
