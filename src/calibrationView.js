@@ -71,12 +71,14 @@ const TREATMENT_LABELS = {
   paint: 'Pintar',
   replace_paint: 'Sustituir y pintar',
   replace: 'Sustituir',
+  mount: 'Montaje',
   other: 'Otro',
   uncertain: 'Incierto',
 };
 
 const LABOR_LABELS = {
   mount_and_paint: 'Montaje y pintura',
+  mount: 'Montaje',
   paint: 'Pintura',
   repair: 'Reparación',
 };
@@ -241,6 +243,7 @@ export function breakdownLabel(line) {
     return 'Refacción';
   }
   if (line?.treatment === 'mount_and_paint' || line?.labor === 'mount_and_paint') return 'Montaje y pintura';
+  if (line?.treatment === 'mount' || line?.labor === 'mount') return 'Montaje';
   return workLabel(line);
 }
 
@@ -709,11 +712,11 @@ export async function confirmZoneLines(lineIds, confirm) {
 export function lineCharge(line) {
   if (line?.role === 'part') return 'part';
   if (line?.role === 'labor') {
-    return line.labor === 'repair' || line.labor === 'paint' || line.labor === 'mount_and_paint' ? 'labor' : null;
+    return line.labor === 'repair' || line.labor === 'paint' || line.labor === 'mount_and_paint' || line.labor === 'mount' ? 'labor' : null;
   }
   if (line?.role != null) return null;
   if (line?.charge === 'replacement_part' || line?.treatment === 'replace') return 'part';
-  if (line?.treatment === 'mount_and_paint' || line?.treatment === 'paint' || line?.treatment === 'repair') return 'labor';
+  if (line?.treatment === 'mount_and_paint' || line?.treatment === 'mount' || line?.treatment === 'paint' || line?.treatment === 'repair') return 'labor';
   return null;
 }
 

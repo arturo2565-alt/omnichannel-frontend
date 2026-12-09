@@ -418,6 +418,7 @@ export function IntakePanel({ onRecorded }) {
               className={fieldClass}
               onChange={(event) => { setTotal(event.target.value); setDirty(true); }}
             />
+            {preview.totalSource === 'calculated_from_lines' ? <span className="mt-1 block">Calculado de las partidas. No es un total declarado por AutoFix.</span> : null}
           </label>
           {dirty ? <p className="mt-2 text-xs text-gray-500">Vuelve a preparar el expediente antes de registrarlo.</p> : null}
           <p className="mt-2 text-xs text-gray-500">Para cambiar pieza, tratamiento, color o severidad, corrige el texto y vuelve a preparar. La revisión anterior deja de servir.</p>
