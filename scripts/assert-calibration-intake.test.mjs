@@ -81,6 +81,8 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /intakeClearsForm/);
   assert.match(panel, /intakePhotoUrls/);
   assert.match(panel, /registerLock/);
+  assert.match(panel, /void client\.invalidateQueries/);
+  assert.equal(panel.includes('await client.invalidateQueries'), false);
   assert.match(panel, /intakeShowsPriorReceipt\(preview\)/);
   assert.match(panel, /setReceipt\(null\)/);
   assert.match(panel, /Inferencia no confirmada/);

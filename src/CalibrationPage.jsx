@@ -162,11 +162,13 @@ export default function CalibrationPage() {
   const summaryQuery = useQuery({
     queryKey: workshopKey(scope, 'calibration', 'summary'),
     enabled,
+    staleTime: 20_000,
     queryFn: () => fetchCalibrationDocument('/api/calibration/summary'),
   });
   const repairList = useInfiniteQuery({
     queryKey: workshopKey(scope, 'calibration', 'repair-work', trimmedQuery, evidence),
     enabled: enabled && tab === 'repairs',
+    staleTime: 20_000,
     initialPageParam: '',
     queryFn: ({ pageParam }) => fetchCalibrationDocument(calibrationListPath('repair-work', {
       q: trimmedQuery,
@@ -178,6 +180,7 @@ export default function CalibrationPage() {
   const paintList = useQuery({
     queryKey: workshopKey(scope, 'calibration', 'opportunities', trimmedQuery, paintCategory),
     enabled: enabled && tab === 'paint',
+    staleTime: 20_000,
     queryFn: () => fetchCalibrationDocument(calibrationListPath('opportunities', {
       q: trimmedQuery,
       paintCategory,
@@ -186,6 +189,7 @@ export default function CalibrationPage() {
   const detailQuery = useQuery({
     queryKey: workshopKey(scope, 'calibration', 'detail', detailTab, selectedId),
     enabled: enabled && Boolean(selectedId),
+    staleTime: 20_000,
     queryFn: () => fetchCalibrationDocument(calibrationDetailPath(detailTab, selectedId)),
   });
   const listQuery = tab === 'paint' ? paintList : repairList;

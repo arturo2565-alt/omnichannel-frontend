@@ -84,9 +84,9 @@ export function IntakePanel({ onRecorded }) {
         ...(baseColor ? { paintClass: { reviewed: true, baseColor, paintSystem: paintSystem || null } } : {}),
       });
     },
-    onSuccess: async (next) => {
+    onSuccess: (next) => {
       if (next.recordId) {
-        await client.invalidateQueries({
+        void client.invalidateQueries({
           predicate: (query) => Array.isArray(query.queryKey) && query.queryKey.includes('calibration'),
         });
       }
