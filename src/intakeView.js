@@ -75,3 +75,22 @@ export function intakeShowsPriorReceipt(preview) {
 export function intakePhotoUrls(items) {
   return (items ?? []).map((item) => item?.url).filter(Boolean);
 }
+
+export function shouldResendIntakePhotos(error) {
+  return error?.status === 400 && error?.code === 'INTAKE_PHOTO_CACHE_MISS';
+}
+
+export async function sendIntakePhotos({ send, items, encoded, readFiles }) {
+  const reusable = items.length > 0 && items.every((item) => /^[a-f0-9]{64}$/.test(item.digest));
+  if (!reusable) return send(await readFiles());
+  try {
+    return await send(items.map((item) => ({ sha256: item.digest })));
+  } catch (error) {
+    if (!shouldResendIntakePhotos(error)) throw error;
+    const ready = items.every((item) => encoded.has(item.digest));
+    const photos = ready
+      ? items.map((item) => ({ dataBase64: encoded.get(item.digest) }))
+      : await readFiles();
+    return send(photos);
+  }
+}

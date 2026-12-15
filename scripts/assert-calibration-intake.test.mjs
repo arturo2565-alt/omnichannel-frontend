@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { colorSourceLabel, intakeClearsForm, intakeKeepsDraft, intakePhotoUrls, intakeResultLabel, intakeShowsPriorReceipt, intakeStatusLines, selectedDetailTab } from '../src/intakeView.js';
+import { colorSourceLabel, intakeClearsForm, intakeKeepsDraft, intakePhotoUrls, intakeResultLabel, intakeShowsPriorReceipt, intakeStatusLines, selectedDetailTab, sendIntakePhotos, shouldResendIntakePhotos } from '../src/intakeView.js';
 
 const page = readFileSync(new URL('../src/CalibrationPage.jsx', import.meta.url), 'utf8');
 const view = readFileSync(new URL('../src/calibrationView.js', import.meta.url), 'utf8');
@@ -91,7 +91,10 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /Interpretación tradicional de respaldo/);
   assert.match(panel, /La marca inferida no se presenta como declaración humana/);
   assert.match(panel, /No entra al expediente/);
-  assert.match(panel, /sha256: item\.digest/);
+  assert.match(panel, /sendIntakePhotos/);
+  assert.equal(panel.includes('status !== 400'), false);
+  const registerStart = api.indexOf('export async function registerCalibrationIntake');
+  assert.match(api.slice(registerStart), /await rejectPreview\(res\)/);
   assert.equal(panel.includes('JSON.stringify(preview.semantic)'), false);
   assert.equal(intakeShowsPriorReceipt(null), true);
   assert.equal(intakeShowsPriorReceipt({ disposition: 'requiere_correccion' }), false);
@@ -120,4 +123,61 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.equal(intakeStatusLines({ disposition: 'enriquecimiento_pendiente', recordId: 'AF-000099', pendingNote: 'No hay permiso para confirmar la severidad.', severityApproval: 'propuesto', photoArchive: 'archivado', colorRecord: 'no_aplica' }).at(-1), 'No hay permiso para confirmar la severidad.');
   assert.deepEqual(intakePhotoUrls([{ url: 'blob:uno' }, { url: 'blob:dos' }]), ['blob:uno', 'blob:dos']);
   assert.equal(intakeClearsForm({ disposition: 'registrado' }), false);
+});
+
+test('reenvía los bytes una sola vez y solo si la foto no está en el resguardo', async () => {
+  const digest = 'a'.repeat(64);
+  const items = [{ digest }];
+  const encoded = new Map([[digest, 'QUJD']]);
+  const miss = { status: 400, code: 'INTAKE_PHOTO_CACHE_MISS' };
+  assert.equal(shouldResendIntakePhotos(miss), true);
+  assert.equal(shouldResendIntakePhotos({ status: 400, code: 'invalid' }), false);
+  assert.equal(shouldResendIntakePhotos({ status: 400, code: 'rejected' }), false);
+  assert.equal(shouldResendIntakePhotos({ status: 400 }), false);
+  assert.equal(shouldResendIntakePhotos({ status: 400, code: 'Bad Request' }), false);
+  assert.equal(shouldResendIntakePhotos({ status: 401, code: 'INTAKE_PHOTO_CACHE_MISS' }), false);
+  assert.equal(shouldResendIntakePhotos({ status: 403, code: 'INTAKE_PHOTO_CACHE_MISS' }), false);
+  let calls = 0;
+  const recovered = await sendIntakePhotos({
+    items,
+    encoded,
+    readFiles: async () => [{ dataBase64: 'desde-archivo' }],
+    send: async (photos) => {
+      calls += 1;
+      if (calls === 1) throw miss;
+      return photos;
+    },
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(recovered, [{ dataBase64: 'QUJD' }]);
+  for (const error of [
+    { status: 400, code: 'invalid' },
+    { status: 400, code: 'rejected' },
+    { status: 400 },
+    { status: 400, code: 'Bad Request' },
+    { status: 500, code: 'INTAKE_PHOTO_CACHE_MISS' },
+  ]) {
+    let seen = 0;
+    await assert.rejects(sendIntakePhotos({
+      items,
+      encoded,
+      readFiles: async () => [],
+      send: async () => {
+        seen += 1;
+        throw error;
+      },
+    }));
+    assert.equal(seen, 1);
+  }
+  let repeated = 0;
+  await assert.rejects(sendIntakePhotos({
+    items,
+    encoded,
+    readFiles: async () => [{ dataBase64: 'desde-archivo' }],
+    send: async () => {
+      repeated += 1;
+      throw miss;
+    },
+  }));
+  assert.equal(repeated, 2);
 });

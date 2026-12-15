@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { prepareCalibrationIntake, registerCalibrationIntake } from './calibrationApi.js';
-import { INTAKE_CHANNEL, colorSourceLabel, intakeClearsForm, intakePhotoUrls, intakeResultLabel, intakeShowsPriorReceipt, intakeStatusLines } from './intakeView.js';
+import { INTAKE_CHANNEL, colorSourceLabel, intakeClearsForm, intakePhotoUrls, intakeResultLabel, intakeShowsPriorReceipt, intakeStatusLines, sendIntakePhotos } from './intakeView.js';
 import { PAINT_BASE_OPTIONS, PAINT_SYSTEM_OPTIONS, breakdownLabel, groupWorkZones, paintBodyworkLabel, paintScopeLabel, priceBasisLabel, replacementConditionLabel, severityLevelLabel, viabilityLabel, workLabel, zoneIntervention } from './calibrationView.js';
 import {
   describeIncoming,
@@ -87,20 +87,12 @@ export function IntakePanel({ onRecorded }) {
         internalDamage: { reviewed: true, registered: internalRegistered },
         ...(baseColor ? { paintClass: { reviewed: true, baseColor, paintSystem: paintSystem || null } } : {}),
       });
-      const reusable = items.length > 0 && items.every((item) => /^[a-f0-9]{64}$/.test(item.digest));
-      if (!reusable) {
-        return send(await Promise.all(items.map((item) => readPhoto(item.file))));
-      }
-      try {
-        return await send(items.map((item) => ({ sha256: item.digest })));
-      } catch (error) {
-        if (error?.status !== 400) throw error;
-        const cached = items.every((item) => encodedRef.current.has(item.digest));
-        const photos = cached
-          ? items.map((item) => ({ dataBase64: encodedRef.current.get(item.digest) }))
-          : await Promise.all(items.map((item) => readPhoto(item.file)));
-        return send(photos);
-      }
+      return sendIntakePhotos({
+        send,
+        items,
+        encoded: encodedRef.current,
+        readFiles: () => Promise.all(items.map((item) => readPhoto(item.file))),
+      });
     },
     onSuccess: (next) => {
       const refreshCentro = () => {

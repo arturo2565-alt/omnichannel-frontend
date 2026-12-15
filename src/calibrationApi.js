@@ -206,6 +206,6 @@ export async function registerCalibrationIntake(body) {
     method: 'POST',
     body: JSON.stringify({ ...body, intakeReviewed: true }),
   });
-  if (!res.ok) throw httpError(res.status);
+  if (!res.ok) await rejectPreview(res);
   return res.json();
 }
