@@ -14,6 +14,17 @@ import {
 
 const fieldClass = 'mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-sky-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
 
+function suggestedVehicleLabel(suggestion) {
+  if (!suggestion) return '';
+  return [suggestion.make, suggestion.model, suggestion.year].filter((item) => item != null && item !== '').join(' ');
+}
+
+function vehicleFieldLabel(field) {
+  if (field === 'make') return 'Marca';
+  if (field === 'model') return 'Modelo';
+  return 'Año';
+}
+
 function readPhoto(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -73,6 +84,32 @@ export function IntakePanel({ onRecorded }) {
       setBaseColor(next.colors?.baseColor ?? '');
       setPaintSystem(next.colors?.paintSystem ?? '');
       setDirty(false);
+    },
+  });
+  const applyVehicle = useMutation({
+    mutationFn: async () => {
+      const photos = await Promise.all(attachments.items.map((item) => readPhoto(item.file)));
+      const proof = preview?.semantic?.vehicleSuggestion?.proof;
+      const reviewToken = preview?.reviewToken;
+      if (!proof || !reviewToken) throw new Error('stale');
+      return prepareCalibrationIntake({
+        text,
+        photos,
+        applySuggestedVehicle: true,
+        reviewToken,
+        vehicleSuggestionProof: proof,
+      });
+    },
+    onSuccess: (next) => {
+      setPreview(next);
+      setReceipt(null);
+      setLines(next.lines ?? []);
+      setTotal(next.totalMxn == null ? '' : String(next.totalMxn));
+      setReviewed(null);
+      setDirty(false);
+      setInternalRegistered((next.internalDamage ?? []).length > 0);
+      setBaseColor(next.colors?.baseColor ?? '');
+      setPaintSystem(next.colors?.paintSystem ?? '');
     },
   });
   const register = useMutation({
@@ -362,6 +399,24 @@ export function IntakePanel({ onRecorded }) {
               {preview.semantic.comparison ? ` Interpretación tradicional de respaldo: ${preview.semantic.comparison.deterministicLines} partidas. La asistida identifica ${preview.semantic.comparison.semanticLines}.` : ''}
             </p>
           ) : null}
+          {suggestedVehicleLabel(preview.semantic?.vehicleSuggestion) ? (
+            <div className="mt-2">
+              <p className="text-sm">Vehículo sugerido: {suggestedVehicleLabel(preview.semantic.vehicleSuggestion)}</p>
+              <button
+                type="button"
+                className="mt-2 rounded-lg border border-sky-700 px-3 py-2 text-sm font-medium text-sky-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:opacity-50 dark:text-sky-200"
+                disabled={applyVehicle.isPending}
+                onClick={() => applyVehicle.mutate()}
+              >
+                Aplicar vehículo sugerido
+              </button>
+            </div>
+          ) : null}
+          {preview.semantic?.vehicleSuggestion?.contradictions?.map((item) => (
+            <p key={item.field} className="mt-2 text-sm text-amber-900 dark:text-amber-100">
+              {vehicleFieldLabel(item.field)} del borrador: {item.draft}. La lectura cita {item.proposed}. No se reemplazó.
+            </p>
+          ))}
           {preview.semantic?.mode === 'primary' && preview.semantic.applied === false ? (
             <p className="mt-2 text-sm text-gray-500">La interpretación no reemplazó la extracción. {preview.semantic.notes[0]}</p>
           ) : null}

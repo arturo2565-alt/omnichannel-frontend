@@ -89,6 +89,12 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /Datos pendientes de revisión/);
   assert.match(panel, /Interpretación asistida por IA/);
   assert.match(panel, /Vehículo asistido/);
+  assert.match(panel, /Vehículo sugerido/);
+  assert.match(panel, /Aplicar vehículo sugerido/);
+  assert.match(panel, /applySuggestedVehicle: true/);
+  assert.match(panel, /vehicleSuggestionProof: proof/);
+  assert.match(panel, /reviewToken,/);
+  assert.match(panel, /No se reemplazó/);
   assert.match(panel, /La interpretación no reemplazó la extracción/);
   assert.match(panel, /Interpretación tradicional de respaldo/);
   assert.match(panel, /La marca inferida no se presenta como declaración humana/);
