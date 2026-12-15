@@ -356,8 +356,14 @@ export function IntakePanel({ onRecorded }) {
           {preview.semantic?.mode === 'evaluate' ? (
             <p className="mt-2 text-sm text-gray-500">
               Interpretación asistida por IA. No entra al expediente.
+              {[preview.semantic.assisted?.make, preview.semantic.assisted?.model, preview.semantic.assisted?.year].filter(Boolean).join(' ')
+                ? ` Vehículo asistido: ${[preview.semantic.assisted.make, preview.semantic.assisted.model, preview.semantic.assisted.year].filter(Boolean).join(' ')}.`
+                : ''}
               {preview.semantic.comparison ? ` Interpretación tradicional de respaldo: ${preview.semantic.comparison.deterministicLines} partidas. La asistida identifica ${preview.semantic.comparison.semanticLines}.` : ''}
             </p>
+          ) : null}
+          {preview.semantic?.mode === 'primary' && preview.semantic.applied === false ? (
+            <p className="mt-2 text-sm text-gray-500">La interpretación no reemplazó la extracción. {preview.semantic.notes[0]}</p>
           ) : null}
           {preview.semantic?.mode === 'recovered' ? (
             <p className="mt-2 text-sm text-gray-500">Interpretación tradicional de respaldo. {preview.semantic.notes[0]}</p>
