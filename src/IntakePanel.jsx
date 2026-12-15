@@ -49,6 +49,7 @@ export function IntakePanel({ onRecorded }) {
   const [dirty, setDirty] = useState(false);
   const quoteRef = useRef(null);
   const registerLock = useRef(false);
+  const intakeSession = useRef(null);
   const encodedRef = useRef(new Map());
   const [lines, setLines] = useState([]);
   const [total, setTotal] = useState('');
@@ -75,6 +76,7 @@ export function IntakePanel({ onRecorded }) {
       return { next, corrections: corrections ?? null };
     },
     onSuccess: ({ next, corrections }) => {
+      intakeSession.current = next.intakeSession ?? null;
       setPreview(next);
       setReceipt(null);
       setLines(next.lines ?? []);
@@ -88,37 +90,46 @@ export function IntakePanel({ onRecorded }) {
   });
   const applyVehicle = useMutation({
     mutationFn: async () => {
+      if (dirty || prepare.isPending || register.isPending) throw new Error('stale');
       const photos = await Promise.all(attachments.items.map((item) => readPhoto(item.file)));
       const proof = preview?.semantic?.vehicleSuggestion?.proof;
       const reviewToken = preview?.reviewToken;
-      if (!proof || !reviewToken) throw new Error('stale');
-      return prepareCalibrationIntake({
+      const session = intakeSession.current;
+      if (!proof || !reviewToken || !session) throw new Error('stale');
+      const confirmation = { applySuggestedVehicle: true, vehicleSuggestionReviewToken: reviewToken, vehicleSuggestionProof: proof, intakeSession: session };
+      const next = await prepareCalibrationIntake({
         text,
         photos,
-        applySuggestedVehicle: true,
+        ...(reviewed ? { corrections: reviewed } : {}),
+        ...confirmation,
         reviewToken,
-        vehicleSuggestionProof: proof,
       });
+      return next;
     },
     onSuccess: (next) => {
+      intakeSession.current = next.intakeSession ?? null;
       setPreview(next);
       setReceipt(null);
       setLines(next.lines ?? []);
       setTotal(next.totalMxn == null ? '' : String(next.totalMxn));
-      setReviewed(null);
       setDirty(false);
-      setInternalRegistered((next.internalDamage ?? []).length > 0);
-      setBaseColor(next.colors?.baseColor ?? '');
-      setPaintSystem(next.colors?.paintSystem ?? '');
     },
   });
   const register = useMutation({
     mutationFn: async () => {
       const items = attachmentsRef.current.items;
+      const vehicle = preview?.vehicle;
+      const identity = vehicle && [vehicle.make, vehicle.model, vehicle.year, vehicle.variant].some((item) => item != null && item !== '')
+        ? { make: vehicle.make ?? null, model: vehicle.model ?? null, year: vehicle.year ?? null, variant: vehicle.variant ?? null }
+        : null;
+      const corrections = {
+        ...(reviewed ?? {}),
+        ...(identity ? { vehicle: { ...(reviewed?.vehicle ?? {}), ...identity } } : {}),
+      };
       const send = (photos) => registerCalibrationIntake({
         text,
         photos,
-        ...(reviewed ? { corrections: reviewed } : {}),
+        ...(reviewed || identity ? { corrections } : {}),
         reviewToken: preview.reviewToken,
         intakeReviewed: true,
         internalDamage: { reviewed: true, registered: internalRegistered },
@@ -213,13 +224,13 @@ export function IntakePanel({ onRecorded }) {
     setReviewed(null);
   }
   const result = preview ? intakeResultLabel(preview.disposition) : '';
-  const canRegister = preview?.disposition === 'listo_para_revisar' && !dirty && !register.isPending;
+  const canRegister = preview?.disposition === 'listo_para_revisar' && !dirty && !register.isPending && !prepare.isPending && !applyVehicle.isPending;
   function submitRegister() {
     if (registerLock.current || !canRegister) return;
     registerLock.current = true;
     register.mutate(undefined, { onSettled: () => { registerLock.current = false; } });
   }
-  const busy = prepare.isPending || register.isPending;
+  const busy = prepare.isPending || register.isPending || applyVehicle.isPending;
   const priceField = (line, index) => (
     <label className="text-xs text-gray-500">
       Precio
@@ -312,7 +323,7 @@ export function IntakePanel({ onRecorded }) {
         <button
           type="button"
           className="rounded-lg bg-sky-700 px-3 py-2 text-sm font-medium text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:opacity-50"
-          disabled={!text.trim() || prepare.isPending}
+          disabled={!text.trim() || busy}
           onClick={() => prepare.mutate()}
         >
           {prepare.isPending ? 'Preparando expediente…' : 'Preparar expediente'}
@@ -339,7 +350,7 @@ export function IntakePanel({ onRecorded }) {
         </div>
       ) : null}
       <p className="mt-3 min-h-5 break-words text-sm" aria-live="polite">
-        {prepare.isPending ? 'Preparando expediente…' : register.isPending ? 'Registrando expediente…' : prepare.isError || register.isError ? 'No se pudo completar. Puedes volver a intentarlo.' : result}
+        {prepare.isPending ? 'Preparando expediente…' : register.isPending ? 'Registrando expediente…' : applyVehicle.isPending ? 'Aplicando vehículo…' : prepare.isError || register.isError || applyVehicle.isError ? 'No se pudo completar. Puedes volver a intentarlo.' : result}
         {preview?.recordId ? ` · ${preview.recordId}` : ''}
         {preview?.privacyWithheld > 0 ? ' · Evidencia pendiente' : ''}
       </p>
@@ -405,7 +416,7 @@ export function IntakePanel({ onRecorded }) {
               <button
                 type="button"
                 className="mt-2 rounded-lg border border-sky-700 px-3 py-2 text-sm font-medium text-sky-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:opacity-50 dark:text-sky-200"
-                disabled={applyVehicle.isPending}
+                disabled={dirty || busy}
                 onClick={() => applyVehicle.mutate()}
               >
                 Aplicar vehículo sugerido
