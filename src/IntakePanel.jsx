@@ -38,6 +38,7 @@ export function IntakePanel({ onRecorded }) {
   const [dirty, setDirty] = useState(false);
   const quoteRef = useRef(null);
   const registerLock = useRef(false);
+  const encodedRef = useRef(new Map());
   const [lines, setLines] = useState([]);
   const [total, setTotal] = useState('');
   const [reviewed, setReviewed] = useState(null);
@@ -47,6 +48,9 @@ export function IntakePanel({ onRecorded }) {
   const prepare = useMutation({
     mutationFn: async () => {
       const photos = await Promise.all(attachments.items.map((item) => readPhoto(item.file)));
+      attachments.items.forEach((item, index) => {
+        if (item.digest && photos[index]?.dataBase64) encodedRef.current.set(item.digest, photos[index].dataBase64);
+      });
       const corrections = dirty && preview ? {
         lines: lines.map((line) => ({
           part: line.part,
@@ -73,8 +77,8 @@ export function IntakePanel({ onRecorded }) {
   });
   const register = useMutation({
     mutationFn: async () => {
-      const photos = await Promise.all(attachmentsRef.current.items.map((item) => readPhoto(item.file)));
-      return registerCalibrationIntake({
+      const items = attachmentsRef.current.items;
+      const send = (photos) => registerCalibrationIntake({
         text,
         photos,
         ...(reviewed ? { corrections: reviewed } : {}),
@@ -83,15 +87,31 @@ export function IntakePanel({ onRecorded }) {
         internalDamage: { reviewed: true, registered: internalRegistered },
         ...(baseColor ? { paintClass: { reviewed: true, baseColor, paintSystem: paintSystem || null } } : {}),
       });
+      const reusable = items.length > 0 && items.every((item) => /^[a-f0-9]{64}$/.test(item.digest));
+      if (!reusable) {
+        return send(await Promise.all(items.map((item) => readPhoto(item.file))));
+      }
+      try {
+        return await send(items.map((item) => ({ sha256: item.digest })));
+      } catch (error) {
+        if (error?.status !== 400) throw error;
+        const cached = items.every((item) => encodedRef.current.has(item.digest));
+        const photos = cached
+          ? items.map((item) => ({ dataBase64: encodedRef.current.get(item.digest) }))
+          : await Promise.all(items.map((item) => readPhoto(item.file)));
+        return send(photos);
+      }
     },
     onSuccess: (next) => {
-      if (next.recordId) {
+      const refreshCentro = () => {
+        if (!next.recordId) return;
         void client.invalidateQueries({
           predicate: (query) => Array.isArray(query.queryKey) && query.queryKey.includes('calibration'),
         });
-      }
+      };
       if (!intakeClearsForm(next)) {
         setPreview(next);
+        refreshCentro();
         return;
       }
       intakePhotoUrls(attachmentsRef.current.items).forEach((url) => URL.revokeObjectURL(url));
@@ -107,6 +127,7 @@ export function IntakePanel({ onRecorded }) {
       setDirty(false);
       setReceipt(next);
       queueMicrotask(() => quoteRef.current?.focus());
+      refreshCentro();
     },
   });
   useEffect(() => () => {
@@ -334,7 +355,7 @@ export function IntakePanel({ onRecorded }) {
           ))}
           {preview.semantic?.ambiguities?.length ? (
             <div className="mt-2">
-              <p className="text-sm font-medium">Pendiente de revisión</p>
+              <p className="text-sm font-medium">Datos pendientes de revisión</p>
               <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-gray-600 dark:text-gray-300">
                 {preview.semantic.ambiguities.map((item) => <li key={item}>{item}</li>)}
               </ul>
@@ -342,11 +363,16 @@ export function IntakePanel({ onRecorded }) {
           ) : null}
           {preview.semantic?.mode === 'evaluate' ? (
             <p className="mt-2 text-sm text-gray-500">
-              La lectura semántica está en evaluación y no entra al expediente.
-              {preview.semantic.comparison ? ` Identifica ${preview.semantic.comparison.semanticLines} partidas; la lectura actual identifica ${preview.semantic.comparison.deterministicLines}.` : ''}
+              Interpretación asistida por IA. No entra al expediente.
+              {preview.semantic.comparison ? ` Interpretación tradicional de respaldo: ${preview.semantic.comparison.deterministicLines} partidas. La asistida identifica ${preview.semantic.comparison.semanticLines}.` : ''}
             </p>
           ) : null}
-          {preview.semantic?.mode === 'recovered' ? <p className="mt-2 text-sm text-gray-500">{preview.semantic.notes[0]}</p> : null}
+          {preview.semantic?.mode === 'recovered' ? (
+            <p className="mt-2 text-sm text-gray-500">Interpretación tradicional de respaldo. {preview.semantic.notes[0]}</p>
+          ) : null}
+          {preview.semantic?.assisted?.makeSource === 'catalog_inference' ? (
+            <p className="mt-2 text-sm text-gray-500">La marca inferida no se presenta como declaración humana.</p>
+          ) : null}
           {preview.conditions?.length ? (
             <ul className="mt-2 space-y-1 text-sm text-gray-600 dark:text-gray-300">
               {preview.conditions.map((item) => <li key={item}>{item}</li>)}

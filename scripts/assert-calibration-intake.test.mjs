@@ -86,8 +86,12 @@ test('el ingreso cabe en el centro y no abre otra sección principal', () => {
   assert.match(panel, /intakeShowsPriorReceipt\(preview\)/);
   assert.match(panel, /setReceipt\(null\)/);
   assert.match(panel, /Inferencia no confirmada/);
-  assert.match(panel, /Pendiente de revisión/);
-  assert.match(panel, /no entra al expediente/);
+  assert.match(panel, /Datos pendientes de revisión/);
+  assert.match(panel, /Interpretación asistida por IA/);
+  assert.match(panel, /Interpretación tradicional de respaldo/);
+  assert.match(panel, /La marca inferida no se presenta como declaración humana/);
+  assert.match(panel, /No entra al expediente/);
+  assert.match(panel, /sha256: item\.digest/);
   assert.equal(panel.includes('JSON.stringify(preview.semantic)'), false);
   assert.equal(intakeShowsPriorReceipt(null), true);
   assert.equal(intakeShowsPriorReceipt({ disposition: 'requiere_correccion' }), false);
