@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchCalibrationDocument } from './calibrationApi.js';
 import { presentV2Lab } from './calibrationV2Lab.js';
+import { CalibrationV2Ingest } from './CalibrationV2Ingest.jsx';
 
 export function CalibrationV2Lab({ enabled, scopeKey }) {
   const [cursor, setCursor] = useState('');
@@ -54,6 +55,10 @@ export function CalibrationV2Lab({ enabled, scopeKey }) {
             <Metric label="Humanos V2" value={view.humanCases} />
             <Metric label="Duplicados" value={view.duplicates} />
           </dl>
+          <CalibrationV2Ingest
+            scopeKey={scopeKey}
+            onRegistered={(subjectId) => { setSelected(subjectId); setCursor(''); }}
+          />
           <div className="mt-3 flex flex-wrap gap-2">
             {items.map((item) => (
               <button
