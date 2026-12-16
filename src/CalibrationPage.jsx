@@ -58,6 +58,7 @@ import {
   vehicleIdentityLabel,
   sumDeclared,
 } from './calibrationView.js';
+import { CalibrationV2Lab } from './CalibrationV2Lab.jsx';
 import { OmnichannelLeftRail } from './OmnichannelLeftRail.jsx';
 import { IntakePanel } from './IntakePanel.jsx';
 import { selectedDetailTab } from './intakeView.js';
@@ -255,6 +256,7 @@ export default function CalibrationPage() {
               {summary?.status === 'ok' ? (
                 <CalibrationStats data={summary.data} />
               ) : null}
+              <CalibrationV2Lab enabled={summary?.status === 'ok'} scopeKey={scope} />
               <div className="mt-5 flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end">
                 <div className="flex max-w-full flex-wrap gap-1 rounded-2xl bg-gray-100 p-1 dark:bg-gray-800" role="tablist" aria-label="Tipo de registro">
                   <TabButton active={tab === 'repairs'} onClick={() => { setTab('repairs'); clearSelection(); }}>Reparaciones</TabButton>
