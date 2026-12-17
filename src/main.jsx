@@ -9,6 +9,7 @@ import DashboardView from './DashboardView.jsx'
 import AiSettingsPage from './AiSettingsPage.jsx'
 import CatalogAdminPage from './CatalogAdminPage.jsx'
 import CalibrationPage from './CalibrationPage.jsx'
+import CalibrationBenchPage from './CalibrationBenchPage.jsx'
 import LoginPage from './LoginPage.jsx'
 import ProtectedRoute from './ProtectedRoute.jsx'
 import { AuthProvider } from './AuthContext.jsx'
@@ -88,6 +89,14 @@ createRoot(document.getElementById('root')).render(
             element={
               <ProtectedRoute>
                 <CalibrationPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/calibracion/laboratorio"
+            element={
+              <ProtectedRoute>
+                <CalibrationBenchPage />
               </ProtectedRoute>
             }
           />

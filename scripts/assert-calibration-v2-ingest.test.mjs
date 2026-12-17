@@ -15,6 +15,8 @@ test('el ingestor sintético no abre el Price Engine ni la escritura humana', ()
   assert.match(form, /La cantidad de archivos no acredita el almacenamiento/);
   assert.doesNotMatch(read('../src/calibrationV2Ingest.js'), /contentBase64/);
   assert.match(read('../src/CalibrationV2Lab.jsx'), /CalibrationV2Ingest/);
+  assert.match(read('../src/CalibrationBenchPage.jsx'), /CalibrationV2Lab/);
+  assert.doesNotMatch(page, /CalibrationV2Ingest|calibration\/v2/);
   assert.doesNotMatch(form, /price_matrix|Price Engine|human_verified|\/api\/calibration\/intake/);
   assert.doesNotMatch(stats, /CalibrationV2Ingest|calibration\/v2\/ingest/);
 });

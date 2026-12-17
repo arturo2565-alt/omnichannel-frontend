@@ -92,6 +92,7 @@ export function OmnichannelLeftRail({ platformSlot }) {
         </NavLink>
         <NavLink
           to="/admin/calibracion"
+          end
           title="Calibración"
           className={({ isActive }) =>
             `${railBtn} ${

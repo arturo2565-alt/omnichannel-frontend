@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { calibrationLabVisible, CALIBRATION_LAB_PATH } from '../src/calibrationLabAccess.js';
 import { presentV2Lab, presentV2Money } from '../src/calibrationV2Lab.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -8,12 +9,31 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 test('el laboratorio no alimenta los contadores humanos', () => {
   const page = read('../src/CalibrationPage.jsx');
   const lab = read('../src/CalibrationV2Lab.jsx');
+  const labPage = read('../src/CalibrationBenchPage.jsx');
+  const rail = read('../src/OmnichannelLeftRail.jsx');
+  const dashboard = read('../src/DashboardView.jsx');
+  const routes = read('../src/main.jsx');
   const stats = page.slice(page.indexOf('function CalibrationStats'), page.indexOf('function Stat('));
-  assert.match(page, /<CalibrationV2Lab /);
-  assert.match(lab, /Calibration V2 · Laboratorio/);
+  assert.doesNotMatch(page, /CalibrationV2Lab|calibration\/v2|Heritage|Sintético|outbox/);
   assert.match(page, /<CalibrationStats data=\{summary\.data\} \/>/);
+  assert.match(page, /Nuevo expediente/);
+  assert.match(page, /IntakePanel/);
+  assert.match(labPage, /allowed \? \(/);
+  assert.match(labPage, /<CalibrationV2Lab /);
+  assert.match(lab, /Calibration V2 · Laboratorio/);
+  assert.match(routes, /path="\/admin\/calibracion\/laboratorio"/);
+  assert.equal(CALIBRATION_LAB_PATH, '/admin/calibracion/laboratorio');
+  assert.doesNotMatch(rail, /laboratorio/);
+  assert.doesNotMatch(dashboard, /laboratorio/);
   assert.doesNotMatch(stats, /syntheticCases|calibration\/v2/);
-  assert.doesNotMatch(read('../src/CalibrationV2Lab.jsx'), /Price Engine|price_matrix|method: 'POST'/);
+  assert.doesNotMatch(lab, /Price Engine|price_matrix|method: 'POST'/);
+});
+
+test('el laboratorio solo se muestra contra un origen de staging', () => {
+  assert.equal(calibrationLabVisible('https://pegazuz-backend-staging-staging.up.railway.app'), true);
+  assert.equal(calibrationLabVisible('https://omnichannel-backend-production.up.railway.app'), false);
+  assert.equal(calibrationLabVisible('https://caboose.proxy.rlwy.net'), false);
+  assert.equal(calibrationLabVisible('http://localhost:3000'), false);
 });
 
 test('CQ-800050 conserva el declarado y no presenta el calculado vacío como costo', () => {
